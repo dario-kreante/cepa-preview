@@ -60,15 +60,15 @@ Este documento describe los pasos para desplegar **SIGE-CEPA** (Sistema de Gesti
 
 | Credencial | Variable en .env | Quién la gestiona |
 |---|---|---|
-| Clave del esquema Oracle PROD | `DATABASE_URL` | DBA de DTI, con el conducto formal |
+| Clave del esquema Oracle PROD | `DATABASE_URL` | DBA de DTI. La define al crear el esquema y la escribe DTI en el servidor; no se entrega a Kreante |
 | API key de SALUTEM PROD | `SALUTEM_API_KEY` | **[PENDIENTE: responsable SALUTEM / CEPA]** |
 | Cuenta del relay SMTP | `SMTP_USERNAME` / `SMTP_PASSWORD` | **[PENDIENTE: DTI]** |
 | Certificado público del IdP | `SAML_IDP_CERT` | DTI. Es público, no es secreto. |
 | Secreto de firma de tokens | `JWT_SECRET` | Se genera en el servidor (`openssl rand -hex 32`) y es exclusivo de PROD |
 | Certificado SSL y llave del dominio | `/etc/nginx/ssl/` | **[PENDIENTE: DTI / Plataformas]** |
 
-### Solicitud de la clave Oracle
-La clave se pide por el conducto formal de DTI para claves Oracle (aprobación de la Jefatura de Sistemas y entrega por el DBA). Los nombres de quienes intervienen están en el documento de DTI, no en este repositorio.
+### Clave Oracle
+En PROD la clave del esquema no se entrega al proveedor. La define el DBA al ejecutar `00_usuario_y_permisos.sql` (punto 2.1) y la escribe DTI directamente en el `.env` del servidor.
 
 ---
 
@@ -79,7 +79,7 @@ La clave se pide por el conducto formal de DTI para claves Oracle (aprobación d
 | 1 | VM PROD con Debian 12, usuario `segicepa` con sudo, zona horaria America/Santiago | DTI / Infraestructura | **[PENDIENTE]** |
 | 2 | Registro DNS del dominio productivo apuntando a la VM | DTI | **[PENDIENTE]** |
 | 3 | Certificado SSL del dominio | DTI / Plataformas | **[PENDIENTE]** |
-| 4 | Esquema Oracle PROD **vacío**, con su clave | DBA | **[PENDIENTE]** |
+| 4 | Esquema Oracle PROD creado con los scripts de `ops/produccion/sql/` (punto 2.1) | DBA | **[PENDIENTE]** |
 | 5 | Reglas de red: VM → Oracle (1521), VM → SALUTEM (443), VM → `idprovider.utalca.cl` (443), VM → relay SMTP (587) | DTI / Redes | **[PENDIENTE]** |
 | 6 | SIGE registrado como Service Provider SAML en `idprovider.utalca.cl`, con la URL ACS de PROD | DTI | **[PENDIENTE]** |
 | 7 | Credenciales de SALUTEM productivo | CEPA / SALUTEM | **[PENDIENTE]** |
@@ -122,7 +122,7 @@ Seguir el *Manual de Instalación*, secciones 3 y 4: nginx, uv, Python 3.12, Ora
 ### 1.3 Configuración (.env)
 1. Crear `/home/segicepa/sige-cepa/backend/.env` a partir de `.env.example` (manual, sección 6), con permisos 600.
 2. Valores obligatorios en PROD: `ENTORNO=prod`, `DATABASE_URL` hacia `CEPAPROD`, `FRONTEND_URL` y `CORS_ORIGINS` con el dominio productivo, y un `JWT_SECRET` nuevo.
-3. La clave Oracle la ingresa quien la recibió del DBA, directamente en el servidor.
+3. La clave Oracle la escribe DTI directamente en el servidor; no pasa por Kreante.
 4. SALUTEM, SMTP y SAML: con los datos de producción de la tabla de credenciales.
 5. Verificar que **ningún** valor apunte a QA:
    ```bash
@@ -145,14 +145,29 @@ Seguir el manual, sección 7: certificados en `/etc/nginx/ssl/`, sitio `sige-cep
 ## 2.0 PASO A PRODUCCIÓN — BASE DE DATOS ORACLE
 
 ### 2.1 Creación del esquema
-**No se clona el esquema de QA.** QA tiene pacientes y fichas de prueba creados durante la validación. En PROD el esquema se crea vacío con las migraciones de la aplicación, que dejan exactamente la estructura aprobada (48 tablas, versión 1580) y los datos de referencia que el sistema necesita.
+**No se clona el esquema de QA.** QA tiene pacientes y fichas de prueba creados durante la validación. En PROD se crea solo la estructura, sin registros de QA, con tres scripts que el DBA ejecuta en orden como SYSTEM, en SQL*Plus o SQL Developer:
+
+| Orden | Archivo | Qué hace |
+|---|---|---|
+| 1 | `ops/produccion/sql/00_usuario_y_permisos.sql` | Crea el usuario `UTCEPA01` y le da `CREATE SESSION`, `CREATE TABLE`, `CREATE SEQUENCE` y `CREATE TRIGGER`. Pide la clave al ejecutarse. El DBA ajusta los tablespaces a su estándar. |
+| 2 | `ops/produccion/sql/01_estructura.sql` | Crea las 52 tablas de la aplicación y `alembic_version`, con sus índices, claves foráneas y el trigger que impide modificar la bitácora de auditoría (`trg_audit_log_inmutable`). Todos los objetos van como `UTCEPA01.OBJETO`. |
+| 3 | `ops/produccion/sql/02_datos_base.sql` | Inserta los catálogos que el sistema necesita: festivos, tramos GAF, configuración de alertas, fármacos de canasta y externalizados, y el registro de control de la sincronización con SALUTEM. Deja la versión de la base en `1580` y hace `COMMIT`. |
+
+```sql
+-- conectado como SYSTEM
+@00_usuario_y_permisos.sql
+@01_estructura.sql
+@02_datos_base.sql
+```
+
+Cada script se detiene en el primer error (`WHENEVER SQLERROR EXIT`). Si el esquema PROD se llama distinto de `UTCEPA01`, Kreante vuelve a generar los archivos con el nombre correcto:
 
 ```bash
-cd ~/sige-cepa/backend
-export LD_LIBRARY_PATH=$HOME/opt/instantclient_19_26 TNS_ADMIN=$HOME/opt/tns
-.venv/bin/alembic upgrade head
-.venv/bin/alembic current        # debe mostrar: 1580 (head)
+cd backend
+uv run python ../ops/produccion/generar_sql.py --esquema <ESQUEMA>
 ```
+
+Los scripts no se escriben a mano: se generan desde las mismas migraciones que se aplicaron en QA (`alembic upgrade head --sql`), así que la estructura es la misma que se probó. La aplicación no usa objetos de otros esquemas, por lo que no hace falta ningún grant adicional.
 
 **[PENDIENTE: confirmar con el CEPA que no hay que migrar ningún dato de QA a PROD. Si hubiera, por ejemplo usuarios o casos reales ingresados durante QA, el DBA exporta solo esas tablas y se documenta aparte.]**
 
@@ -163,7 +178,12 @@ export LD_LIBRARY_PATH=$HOME/opt/instantclient_19_26 TNS_ADMIN=$HOME/opt/tns
 
 ### 2.3 Verificación del esquema
 - `alembic current` = `1580 (head)`.
-- El DBA confirma que en el esquema PROD hay 49 tablas: las 48 de la aplicación más `alembic_version`.
+- El DBA confirma que en el esquema PROD hay 53 tablas (las 52 de la aplicación más `alembic_version`) y el trigger `TRG_AUDIT_LOG_INMUTABLE` en estado `ENABLED`:
+  ```sql
+  SELECT COUNT(*) FROM all_tables WHERE owner = 'UTCEPA01';            -- 53
+  SELECT status FROM all_triggers WHERE owner = 'UTCEPA01';             -- ENABLED
+  SELECT version_num FROM UTCEPA01.alembic_version;                    -- 1580
+  ```
 
 ---
 

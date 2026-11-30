@@ -8,7 +8,7 @@ import json
 from datetime import datetime, timezone
 
 import sqlalchemy as sa
-from alembic import op
+from alembic import context, op
 
 from app.db.types import PortableJSON
 
@@ -142,7 +142,10 @@ def upgrade() -> None:
         sa.Column("eliminada_en_origen", sa.DateTime(timezone=True), nullable=True),
     )
     op.create_index("ix_ficha_clin_sal_cita", "ficha_clinica", ["salutem_cita_id"])
-    rellenar_salutem_cita_id(op.get_bind())
+    # En modo offline (--sql, para generar el DDL de un esquema nuevo) no hay
+    # filas que rellenar ni conexión para leerlas.
+    if not context.is_offline_mode():
+        rellenar_salutem_cita_id(op.get_bind())
 
 
 def downgrade() -> None:
