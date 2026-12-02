@@ -219,7 +219,7 @@ def test_excel_con_el_formato_de_la_plataforma_isl(as_coordinacion, db_session):
     ws = load_workbook(io.BytesIO(r.content)).active
     encabezados = [c.value for c in ws[1]]
     assert encabezados[:4] == ["Región", "Código región", "Comuna", "Código comuna"]
-    assert encabezados[-2:] == ["Folio", "Programa"]
+    assert encabezados[-2:] == ["Programa", "Observación"]
     fila = next(
         [c.value for c in f] for f in ws.iter_rows(min_row=2) if f[8].value == "Amb Excel"
     )
@@ -364,3 +364,30 @@ def test_rut_en_formato_de_la_plantilla_y_excel_igual_a_la_pantalla(as_coordinac
     fila = next(row for row in ws.iter_rows(min_row=2, values_only=True) if row[encabezado.index("Nombre")] == "Amb Rut")
     assert fila[encabezado.index("RUT")] == "12345678-5"
     assert str(fila[encabezado.index("Hora")])[:5] == "09:30"
+
+
+def test_variantes_de_prestaciones_que_no_se_pagan():
+    from app.services.reporte_ambulatorio import no_se_paga
+
+    assert no_se_paga("Registro primera acogida")
+    assert no_se_paga("Evaluación médica - PAPT")
+    assert no_se_paga("EPÍCRISIS ADMINISTRATIVA")
+    assert not no_se_paga("Evaluación médica")
+
+
+def test_lista_blanca_marca_revisar_y_se_cuenta_aparte(as_coordinacion, db_session):
+    from app.services.reporte_ambulatorio import glosa_reconocida
+
+    assert glosa_reconocida("Psicología") and glosa_reconocida("MÉDICO/A AT")
+    assert glosa_reconocida("Evaluación Psiquiátrica / Psiquiatría")
+    assert not glosa_reconocida("Consulta psicológica acompañamiento")
+
+    ing = _caso(db_session, nombre="Amb Revisar")
+    _cita(db_session, ing, date(2031, 3, 10), salutem={"prestaciones": [{"codigo": "1", "nombre": "Psicología"}]})
+    _cita(db_session, ing, date(2031, 3, 11), salutem={"prestaciones": [
+        {"codigo": "2", "nombre": "Consulta psicológica acompañamiento"}]})
+    db_session.commit()
+    r = as_coordinacion.get(URL, params=PERIODO)
+    filas = [i for i in r.json()["items"] if i["nombre"] == "Amb Revisar"]
+    assert [(f["fecha"], f["revisar"]) for f in filas] == [("2031-03-10", False), ("2031-03-11", True)]
+    assert r.json()["total_revisar"] >= 1

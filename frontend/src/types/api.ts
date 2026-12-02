@@ -3015,6 +3015,11 @@ export interface components {
              * @default SALUTEM
              */
             origen: string;
+            /**
+             * Revisar
+             * @default false
+             */
+            revisar: boolean;
         };
         /**
          * ArchivoControlRead
@@ -6330,6 +6335,11 @@ export interface components {
             fecha_hasta: string;
             /** Total */
             total: number;
+            /**
+             * Total Revisar
+             * @default 0
+             */
+            total_revisar: number;
             /** Items */
             items: components["schemas"]["AmbulatorioItem"][];
         };

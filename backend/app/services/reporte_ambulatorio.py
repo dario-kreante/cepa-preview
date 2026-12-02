@@ -18,12 +18,13 @@ SIGE. SIGE arma el reporte de atenciones con las columnas de la planilla de la p
 
 from __future__ import annotations
 
+import re
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date, time
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.agendamiento.salutem import lotes
 from app.domain.comunas import REGIONES, buscar_comuna, clave_texto, codigo_region
@@ -63,6 +64,8 @@ class FilaAmbulatorio:
     folio: str
     programa: str | None
     origen: str = "SALUTEM"
+    # QA-015: la glosa no está en la lista de prestaciones del Ambulatorio (hasta COR-05).
+    revisar: bool = False
 
 
 # QA-014 (QA 25-11): prestaciones del Seguimiento EPT que van al Ambulatorio aunque el
@@ -75,22 +78,51 @@ CODIGO_INFORME_EPT = "CISL0103003"
 GLOSA_PORTAL_PERITAJE = "PORTAL PERITAJE"
 GLOSA_OBSTACULIZACION = "OBSTACULIZACIÓN"
 
-# QA-015 (QA 25-11): prestaciones que no se pagan y no van al Ambulatorio. Se comparan sin
-# tildes ni mayúsculas, como fragmento del nombre («Epícrisis Administrativa» cuenta).
+# QA-015 (QA 25-11): prestaciones que no se pagan y no van al Ambulatorio. Se comparan por
+# palabras (sin tildes, mayúsculas ni conectores), así «Registro primera acogida» o
+# «Evaluación médica - PAPT» también cuentan.
 PRESTACIONES_NO_PAGADAS = (
     "contencion psicologica",
     "evaluacion medica papt",
     "epicrisis",
     "gestion administrativa",
-    "registro de primera acogida",
+    "registro primera acogida",
 )
+# QA-015: las prestaciones que sí se informan en el Ambulatorio (lista de Pilar). Una glosa que
+# no coincide con ninguna se deja en el reporte marcada «REVISAR» hasta tener la tabla de
+# equivalencias de SALUTEM (COR-05).
+PRESTACIONES_AMBULATORIO = (
+    "psicologia", "medico", "medica", "medico at", "medica at", "evaluacion medica",
+    "evaluacion psicologica", "evaluacion psiquiatrica", "psiquiatria",
+    "primera consulta medica ep", "primera consulta medica at", "evaluacion de puesto de trabajo",
+    "informe de ept", "portal peritaje", "obstaculizacion",
+)
+_CONECTORES = {"de", "del", "la", "el", "y", "a"}
+
+
+def _palabras(texto: str | None) -> list[str]:
+    return [p for p in re.findall(r"[a-z0-9]+", clave_texto(texto or "")) if p not in _CONECTORES]
 
 
 def no_se_paga(glosa: str | None) -> bool:
     if not glosa:
         return False
-    clave = clave_texto(glosa)
-    return any(p in clave for p in PRESTACIONES_NO_PAGADAS)
+    palabras = set(_palabras(glosa))
+    return any(set(_palabras(p)) <= palabras for p in PRESTACIONES_NO_PAGADAS)
+
+
+_RECONOCIDAS = {" ".join(_palabras(p)) for p in PRESTACIONES_AMBULATORIO}
+
+
+def glosa_reconocida(glosa: str | None) -> bool:
+    """La glosa (o cada una, si vienen unidas con « / ») es de la lista de Pilar. «Médico/a» y
+    «Médico/a AT» se leen sin la «/a»."""
+    if not glosa:
+        return False
+    partes = [g for g in glosa.split(SEPARADOR) if g.strip()]
+    return all(
+        " ".join(_palabras(re.sub(r"/\s*a\b", "", g, flags=re.I))) in _RECONOCIDAS for g in partes
+    )
 
 
 def _es_convenio_isl(origen: object) -> bool:
@@ -214,7 +246,9 @@ def construir_filas(
             .join(SalutemPersona, cruce_con_paciente())
             .where(Paciente.id.in_(lote))
         ).all():
-            origen_de.setdefault(pid, (contenido or {}).get("origen"))
+            # Con varias personas de SALUTEM, basta que una sea de convenio ISL.
+            if _es_convenio_isl((contenido or {}).get("origen")) or pid not in origen_de:
+                origen_de[pid] = (contenido or {}).get("origen")
 
     resultado: list[FilaAmbulatorio] = []
     for cita, ing, pac in filas:
@@ -271,6 +305,7 @@ def construir_filas(
                 monto_total=None,
                 folio=ing.folio,
                 programa=ing.programa,
+                revisar=not glosa_reconocida(glosa),
             )
         )
     resultado.extend(_filas_ept(db, desde, hasta, programa=programa, region=region, odas=None))
@@ -305,7 +340,8 @@ def _filas_ept(
     # (id, código, glosa, fecha, cantidad, caso, ingreso, paciente)
     eventos: list[tuple] = []
     casos = db.execute(
-        stmt.where(
+        stmt.options(selectinload(CasoEpt.entrevistas), selectinload(CasoEpt.plazo))
+        .where(
             select(EntrevistaEpt.id).where(
                 EntrevistaEpt.caso_ept_id == CasoEpt.id,
                 EntrevistaEpt.fecha >= desde,
@@ -377,7 +413,7 @@ def _filas_ept(
 ENCABEZADOS_EXCEL = (
     "Región", "Código región", "Comuna", "Código comuna", "N° cuenta", "OPA", "ODA", "RUT",
     "Nombre", "Cantidad", "Código prestación", "Glosa prestación", "Fecha", "Hora",
-    "Monto neto", "IVA", "Monto total", "Folio", "Programa",
+    "Monto neto", "IVA", "Monto total", "Folio", "Programa", "Observación",
 )
 
 
@@ -407,8 +443,9 @@ def generar_excel(filas: list[FilaAmbulatorio]) -> bytes:
                 _codigo_numerico(f.codigo_comuna), f.numero_cuenta, f.opa, f.oda, f.rut,
                 f.nombre, f.cantidad, f.codigo_prestacion, f.glosa_prestacion, f.fecha, _hora_excel(f.hora),
                 f.monto_neto, f.iva, f.monto_total, f.folio, f.programa,
+                "REVISAR glosa" if f.revisar else None,
             ]
             for f in filas
         ),
-        anchos=(16, 10, 18, 10, 12, 12, 12, 14, 32, 9, 14, 34, 12, 8, 11, 9, 11, 14, 18),
+        anchos=(16, 10, 18, 10, 12, 12, 12, 14, 32, 9, 14, 34, 12, 8, 11, 9, 11, 14, 18, 14),
     )

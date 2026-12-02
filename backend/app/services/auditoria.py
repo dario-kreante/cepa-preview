@@ -316,15 +316,14 @@ def generar_reporte(db: Session, filtros: FiltrosReporte) -> ReporteAuditoriaRea
 
         # M3: fecha_calificacion_reca desde Reca
         fecha_calificacion_reca = None
+        reca_texto = None
         if rei is not None:
             reca: Reca | None = db.scalar(
                 select(Reca).where(Reca.caso_reintegro_id == rei.id)
             )
             if reca is not None:
                 fecha_calificacion_reca = reca.fecha_reca
-        reca_texto = None
-        if rei is not None and rei.reca is not None:
-            reca_texto = _RECA_ETIQUETA.get(rei.reca.tipo_reca, rei.reca.tipo_reca)
+                reca_texto = _RECA_ETIQUETA.get(reca.tipo_reca, reca.tipo_reca)
         x = extra.get(ingreso.id, {})
         medico = x.get("medico") or (seg.eval_medica_medico if seg else None)
         psicologo = x.get("psicologo") or (seg.eval_psico_psicologo if seg else None)

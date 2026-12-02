@@ -185,6 +185,8 @@ export function AmbulatorioTab() {
           <Card className="overflow-hidden p-0">
             <p className="px-4 pt-3 text-[12px] text-muted-foreground" data-testid="total-ambulatorio">
               {m.data.total} {m.data.total === 1 ? "atención" : "atenciones"}
+              {(m.data.total_revisar ?? 0) > 0 &&
+                ` · ${m.data.total_revisar} con glosa por revisar (fuera de la lista del Ambulatorio)`}
             </p>
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
@@ -214,7 +216,14 @@ export function AmbulatorioTab() {
                       <td className="px-3 py-2">{it.nombre}</td>
                       <td className="px-3 py-2">{it.cantidad}</td>
                       <td className="px-3 py-2 font-mono">{v(it.codigo_prestacion)}</td>
-                      <td className="px-3 py-2">{v(it.glosa_prestacion)}</td>
+                      <td className="px-3 py-2">
+                        {v(it.glosa_prestacion)}
+                        {it.revisar && (
+                          <span className="ml-1 rounded bg-amber-100 px-1 text-[10.5px] font-semibold text-amber-800">
+                            REVISAR
+                          </span>
+                        )}
+                      </td>
                       <td className="px-3 py-2 whitespace-nowrap">{fmtDate(it.fecha)}</td>
                       <td className="px-3 py-2">{v(it.hora)}</td>
                       <td className="px-3 py-2">{v(it.monto_total)}</td>
