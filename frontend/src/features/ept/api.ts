@@ -113,6 +113,37 @@ export async function agregarContacto(
   return data;
 }
 
+/** GET /api/v1/casos-ept/{caso_id}/contactos — contactos guardados del caso (Q-023b). */
+export async function listarContactos(casoId: number): Promise<ContactoEptRead[]> {
+  const { data, error } = await api.GET("/api/v1/casos-ept/{caso_id}/contactos", {
+    params: { path: { caso_id: casoId } },
+  });
+  if (error || !data) throw new Error(mensajeDelBackend(error, "No se pudieron cargar los contactos EPT"));
+  return data;
+}
+
+/** PUT /api/v1/casos-ept/{caso_id}/contactos/{contacto_id} — corrige el correo. */
+export async function editarContacto(
+  casoId: number,
+  contactoId: number,
+  body: ContactoEptPayload,
+): Promise<ContactoEptRead> {
+  const { data, error } = await api.PUT("/api/v1/casos-ept/{caso_id}/contactos/{contacto_id}", {
+    params: { path: { caso_id: casoId, contacto_id: contactoId } },
+    body,
+  });
+  if (error || !data) throw new Error(mensajeDelBackend(error, "No se pudo editar el contacto EPT"));
+  return data;
+}
+
+/** DELETE /api/v1/casos-ept/{caso_id}/contactos/{contacto_id} */
+export async function eliminarContacto(casoId: number, contactoId: number): Promise<void> {
+  const { error } = await api.DELETE("/api/v1/casos-ept/{caso_id}/contactos/{contacto_id}", {
+    params: { path: { caso_id: casoId, contacto_id: contactoId } },
+  });
+  if (error) throw new Error(mensajeDelBackend(error, "No se pudo eliminar el contacto EPT"));
+}
+
 /** GET /api/v1/casos-ept/{caso_id}/proceso
  *  Returns null on 404 (proceso no creado aún).
  */

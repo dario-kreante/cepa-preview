@@ -1,7 +1,8 @@
 """Lógica de negocio del módulo EPT (EPIC-03).
 
 Reglas de negocio clave:
-- RN-4 (CEPA-030): máx. 2 contactos por caso EPT.
+- RN-4 (CEPA-030): contactos por caso EPT; sin el tope de 2 desde la QA del 25-11 (Q-023b),
+  con un máximo técnico de 20.
 - RN-5 (CEPA-030): corresponde_ept=False -> estado no_corresponde.
 - RN-4 (CEPA-031): plazos no pueden ser anteriores a fecha_ingreso_ept.
 - RN-2 (CEPA-031): testigos=True exige cantidad ≥ 1; testigos=False fuerza cantidad=0.
@@ -31,7 +32,8 @@ from app.schemas.ept import (
     ProcesoEptUpdate,
 )
 
-_MAX_CONTACTOS = 2
+# Q-023b (QA 25-11): el área necesita más de 3 correos por caso; queda un tope técnico.
+_MAX_CONTACTOS = 20
 
 
 # ──────────────────────────────────────────
@@ -221,7 +223,7 @@ def obtener_caso_ept_o_404(db: Session, caso_id: int) -> CasoEpt:
 # ──────────────────────────────────────────
 
 def agregar_contacto_ept(db: Session, data: ContactoEptCreate) -> ContactoEpt:
-    """Agrega un contacto de coordinación EPT. Máx. 2 por caso (RN-4 CEPA-030)."""
+    """Agrega un contacto de coordinación EPT (tope técnico ``_MAX_CONTACTOS``)."""
     count = db.execute(
         select(ContactoEpt).where(ContactoEpt.caso_ept_id == data.caso_ept_id)
     ).scalars().all()
@@ -235,6 +237,24 @@ def agregar_contacto_ept(db: Session, data: ContactoEptCreate) -> ContactoEpt:
     contacto = ContactoEpt(caso_ept_id=data.caso_ept_id, correo=str(data.correo))
     db.add(contacto)
     db.flush()
+    return contacto
+
+
+def listar_contactos_ept(db: Session, caso_id: int) -> list[ContactoEpt]:
+    """Contactos del caso, en el orden en que se agregaron (Q-023b)."""
+    return list(
+        db.execute(
+            select(ContactoEpt)
+            .where(ContactoEpt.caso_ept_id == caso_id)
+            .order_by(ContactoEpt.created_at, ContactoEpt.id)
+        ).scalars()
+    )
+
+
+def obtener_contacto_ept_o_404(db: Session, caso_id: int, contacto_id: int) -> ContactoEpt:
+    contacto = db.get(ContactoEpt, contacto_id)
+    if contacto is None or contacto.caso_ept_id != caso_id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Contacto no encontrado.")
     return contacto
 
 

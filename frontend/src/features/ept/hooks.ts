@@ -4,6 +4,9 @@ import {
   actualizarPlazos,
   actualizarProceso,
   agregarContacto,
+  editarContacto,
+  eliminarContacto,
+  listarContactos,
   crearCaso,
   crearPlazos,
   crearProceso,
@@ -121,6 +124,32 @@ export function useAgregarContacto() {
     }) => agregarContacto(casoId, body),
     onSuccess: (_data, { casoId }) =>
       qc.invalidateQueries({ queryKey: ["ept", casoId] }),
+  });
+}
+
+/** Contactos guardados del caso (Q-023b). Bajo ["ept", casoId] para refrescarse al guardar. */
+export function useContactos(casoId: number) {
+  return useQuery({
+    queryKey: ["ept", casoId, "contactos"],
+    queryFn: () => listarContactos(casoId),
+  });
+}
+
+export function useEditarContacto() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ casoId, contactoId, body }: { casoId: number; contactoId: number; body: ContactoEptPayload }) =>
+      editarContacto(casoId, contactoId, body),
+    onSuccess: (_d, { casoId }) => qc.invalidateQueries({ queryKey: ["ept", casoId] }),
+  });
+}
+
+export function useEliminarContacto() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ casoId, contactoId }: { casoId: number; contactoId: number }) =>
+      eliminarContacto(casoId, contactoId),
+    onSuccess: (_d, { casoId }) => qc.invalidateQueries({ queryKey: ["ept", casoId] }),
   });
 }
 

@@ -803,11 +803,33 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Listar Contactos
+         * @description Q-023b: los contactos guardados se ven al volver a abrir la EPT.
+         */
+        get: operations["listar_contactos_api_v1_casos_ept__caso_id__contactos_get"];
         put?: never;
         /** Agregar Contacto */
         post: operations["agregar_contacto_api_v1_casos_ept__caso_id__contactos_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/casos-ept/{caso_id}/contactos/{contacto_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Editar Contacto */
+        put: operations["editar_contacto_api_v1_casos_ept__caso_id__contactos__contacto_id__put"];
+        post?: never;
+        /** Eliminar Contacto */
+        delete: operations["eliminar_contacto_api_v1_casos_ept__caso_id__contactos__contacto_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -8700,6 +8722,37 @@ export interface operations {
             };
         };
     };
+    listar_contactos_api_v1_casos_ept__caso_id__contactos_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caso_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactoEptRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     agregar_contacto_api_v1_casos_ept__caso_id__contactos_post: {
         parameters: {
             query?: never;
@@ -8723,6 +8776,72 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ContactoEptRead"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    editar_contacto_api_v1_casos_ept__caso_id__contactos__contacto_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caso_id: number;
+                contacto_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContactoEptPayload"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactoEptRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    eliminar_contacto_api_v1_casos_ept__caso_id__contactos__contacto_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caso_id: number;
+                contacto_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
