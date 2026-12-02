@@ -323,8 +323,18 @@ def listar_seguimientos_endpoint(ingreso_id: int, db: Session = Depends(get_db))
 # ── Q-020 / Q-021 (QA 25-11): corregir o anular indicaciones y seguimientos ──
 
 
-def _auditar(db, actor: str, accion: str, entidad: str, entidad_id: int) -> None:
-    record_audit(db, actor=actor, action=accion, entity=entidad, entity_id=str(entidad_id))
+def _auditar(db, actor: str, accion: str, entidad: str, entidad_id: int, antes: str, despues: str) -> None:
+    record_audit(db, actor=actor, action=accion, entity=entidad, entity_id=str(entidad_id),
+                 valor_anterior=antes, valor_nuevo=despues)
+
+
+def _resumen_ind(i) -> str:
+    return f"{i.medicamento}|{i.dosis}|{i.frecuencia}|extra={i.extra_sistema}|vigente={i.vigente}|anulada={i.anulada}"
+
+
+def _resumen_seg(g) -> str:
+    return (f"disminucion={g.disminucion_farmacos}|plan={g.plan_disminucion}|cambio={g.cambio_esquema}"
+            f"|detalle={g.detalle_cambio}|obs={g.observaciones}|anulado={g.anulado}")
 
 
 @router.patch(
@@ -339,8 +349,10 @@ def editar_indicacion_endpoint(
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user),
 ):
-    ind = editar_indicacion(db, obtener_indicacion(db, ingreso_id, indicacion_id), payload)
-    _auditar(db, current_user.username, "UPDATE", "esquema_indicacion", ind.id)
+    ind = obtener_indicacion(db, ingreso_id, indicacion_id)
+    antes = _resumen_ind(ind)
+    ind = editar_indicacion(db, ind, payload)
+    _auditar(db, current_user.username, "UPDATE", "esquema_indicacion", ind.id, antes, _resumen_ind(ind))
     db.commit()
     db.refresh(ind)
     return ind
@@ -358,9 +370,10 @@ def anular_indicacion_endpoint(
     current_user=Depends(get_current_user),
 ):
     ind = obtener_indicacion(db, ingreso_id, indicacion_id)
+    antes = _resumen_ind(ind)
     ind.anulada = True
     ind.vigente = False
-    _auditar(db, current_user.username, "ANULAR", "esquema_indicacion", ind.id)
+    _auditar(db, current_user.username, "ANULAR", "esquema_indicacion", ind.id, antes, _resumen_ind(ind))
     db.commit()
     db.refresh(ind)
     return ind
@@ -378,8 +391,10 @@ def editar_seguimiento_endpoint(
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user),
 ):
-    seg = editar_seguimiento(db, obtener_seguimiento(db, ingreso_id, seguimiento_id), payload)
-    _auditar(db, current_user.username, "UPDATE", "seguim_tratamiento", seg.id)
+    seg = obtener_seguimiento(db, ingreso_id, seguimiento_id)
+    antes = _resumen_seg(seg)
+    seg = editar_seguimiento(db, seg, payload)
+    _auditar(db, current_user.username, "UPDATE", "seguim_tratamiento", seg.id, antes, _resumen_seg(seg))
     db.commit()
     db.refresh(seg)
     return seg
@@ -397,8 +412,9 @@ def anular_seguimiento_endpoint(
     current_user=Depends(get_current_user),
 ):
     seg = obtener_seguimiento(db, ingreso_id, seguimiento_id)
+    antes = _resumen_seg(seg)
     seg.anulado = True
-    _auditar(db, current_user.username, "ANULAR", "seguim_tratamiento", seg.id)
+    _auditar(db, current_user.username, "ANULAR", "seguim_tratamiento", seg.id, antes, _resumen_seg(seg))
     db.commit()
     db.refresh(seg)
     return seg

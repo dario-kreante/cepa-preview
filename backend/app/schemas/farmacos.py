@@ -9,7 +9,7 @@ Incluye validaciones de negocio:
 
 from datetime import date, datetime
 
-from pydantic import BaseModel, ConfigDict, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.domain.enums import EstadoFarmacologico, FrecuenciaFarmaco
 
@@ -66,13 +66,21 @@ class EsquemaIndicacionBody(BaseModel):
 
 
 class EsquemaIndicacionUpdate(BaseModel):
-    """Q-020: corrección de una indicación (solo los campos enviados)."""
+    """Q-020: corrección de una indicación (solo los campos enviados). Los textos no pueden
+    quedar vacíos (en Oracle '' es NULL y la columna es obligatoria)."""
 
-    medicamento: str | None = None
-    dosis: str | None = None
+    medicamento: str | None = Field(None, min_length=1, max_length=200)
+    dosis: str | None = Field(None, min_length=1, max_length=80)
     frecuencia: FrecuenciaFarmaco | None = None
     extra_sistema: bool | None = None
     vigente: bool | None = None
+
+    @field_validator("medicamento", "dosis")
+    @classmethod
+    def _sin_blancos(cls, v: str | None) -> str | None:
+        if v is not None and not v.strip():
+            raise ValueError("no puede quedar vacío")
+        return v.strip() if v is not None else v
 
 
 class EsquemaIndicacionRead(BaseModel):
@@ -191,13 +199,21 @@ class SeguimTratamientoBody(BaseModel):
 
 
 class SeguimTratamientoUpdate(BaseModel):
-    """Q-021: corrección de un seguimiento (solo los campos enviados)."""
+    """Q-021: corrección de un seguimiento (solo los campos enviados). Los Sí/No no aceptan
+    null: son obligatorios en la tabla."""
 
     disminucion_farmacos: bool | None = None
     plan_disminucion: str | None = None
     cambio_esquema: bool | None = None
     detalle_cambio: str | None = None
     observaciones: str | None = None
+
+    @model_validator(mode="after")
+    def _si_no_obligatorios(self) -> "SeguimTratamientoUpdate":
+        for campo in ("disminucion_farmacos", "cambio_esquema"):
+            if campo in self.model_fields_set and getattr(self, campo) is None:
+                raise ValueError(f"{campo} no puede ser null")
+        return self
 
 
 class SeguimTratamientoRead(BaseModel):

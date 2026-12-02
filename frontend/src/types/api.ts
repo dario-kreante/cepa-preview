@@ -4288,7 +4288,8 @@ export interface components {
         };
         /**
          * EsquemaIndicacionUpdate
-         * @description Q-020: corrección de una indicación (solo los campos enviados).
+         * @description Q-020: corrección de una indicación (solo los campos enviados). Los textos no pueden
+         *     quedar vacíos (en Oracle '' es NULL y la columna es obligatoria).
          */
         EsquemaIndicacionUpdate: {
             /** Medicamento */
@@ -6836,7 +6837,8 @@ export interface components {
         };
         /**
          * SeguimTratamientoUpdate
-         * @description Q-021: corrección de un seguimiento (solo los campos enviados).
+         * @description Q-021: corrección de un seguimiento (solo los campos enviados). Los Sí/No no aceptan
+         *     null: son obligatorios en la tabla.
          */
         SeguimTratamientoUpdate: {
             /** Disminucion Farmacos */

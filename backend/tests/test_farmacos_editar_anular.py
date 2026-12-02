@@ -58,3 +58,54 @@ def test_no_se_edita_un_registro_de_otro_ingreso(as_admin):
     ind = _indicacion(as_admin, uno)
     assert as_admin.patch(f"{BASE}/{otro}/esquema/{ind}", json={"dosis": "1"}).status_code == 404
     assert as_admin.post(f"{BASE}/{otro}/esquema/{ind}/anular").status_code == 404
+
+
+def test_validaciones_portables_a_oracle(as_admin):
+    ingreso_id = _setup_registro(as_admin, rut="17.171.717-5")
+    ind = _indicacion(as_admin, ingreso_id)
+    assert as_admin.patch(f"{BASE}/{ingreso_id}/esquema/{ind}", json={"medicamento": ""}).status_code == 422
+    assert as_admin.patch(f"{BASE}/{ingreso_id}/esquema/{ind}", json={"dosis": "   "}).status_code == 422
+    seg = as_admin.post(f"{BASE}/{ingreso_id}/seguimiento", json={
+        "disminucion_farmacos": False, "cambio_esquema": False}).json()["id"]
+    r = as_admin.patch(f"{BASE}/{ingreso_id}/seguimiento/{seg}", json={"cambio_esquema": None})
+    assert r.status_code == 422
+
+
+def test_editar_y_anular_quedan_auditados_con_antes_y_despues(as_admin, db_session):
+    from sqlalchemy import select
+
+    from app.models.audit_log import AuditLog
+
+    ingreso_id = _setup_registro(as_admin, rut="18.181.818-2")
+    ind = _indicacion(as_admin, ingreso_id)
+    as_admin.patch(f"{BASE}/{ingreso_id}/esquema/{ind}", json={"dosis": "100 mg"})
+    as_admin.post(f"{BASE}/{ingreso_id}/esquema/{ind}/anular")
+    trazas = db_session.scalars(
+        select(AuditLog).where(AuditLog.entity == "esquema_indicacion", AuditLog.entity_id == str(ind))
+        .order_by(AuditLog.id)
+    ).all()
+    editar, anular = [t for t in trazas if t.action in ("UPDATE", "ANULAR")]
+    assert "50 mg" in editar.valor_anterior and "100 mg" in editar.valor_nuevo
+    assert "anulada=False" in anular.valor_anterior and "anulada=True" in anular.valor_nuevo
+
+
+def test_la_indicacion_anulada_sale_del_externalizado(as_admin, as_coordinacion):
+    from datetime import date
+
+    ingreso_id = _setup_registro(as_admin, rut="19.191.919-K")
+    ind = _indicacion(as_admin, ingreso_id, "Melatonina 3 mg")
+    hoy = date.today().isoformat()
+    params = {"fecha_desde": hoy, "fecha_hasta": hoy}
+    antes = [i for i in as_coordinacion.get("/api/v1/reportes/farmacos-convenio", params=params).json()["items"]
+             if i["registro_id"] == ind and i["origen"] == "Esquema"]
+    assert len(antes) == 1
+    as_coordinacion.post(f"{BASE}/{ingreso_id}/esquema/{ind}/anular")
+    despues = [i for i in as_coordinacion.get("/api/v1/reportes/farmacos-convenio", params=params).json()["items"]
+               if i["registro_id"] == ind and i["origen"] == "Esquema"]
+    assert despues == []
+
+
+def test_el_auditor_no_puede_anular(as_admin, as_auditor):
+    ingreso_id = _setup_registro(as_admin, rut="16.161.616-8")
+    ind = _indicacion(as_admin, ingreso_id)
+    assert as_auditor.post(f"{BASE}/{ingreso_id}/esquema/{ind}/anular").status_code == 403

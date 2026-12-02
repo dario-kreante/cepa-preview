@@ -5,13 +5,14 @@ retiro). Se guarda por mes (``retiro_externalizado``) y el reporte Externalizado
 fármaco registrado en SIGE ese mes, cruzando por RUT y medicamento:
 
 - **Retirado**: la planilla trae el medicamento con fecha de retiro (y cantidad > 0 si viene).
-- **Retiro parcial**: trae el medicamento más de una vez y alguna fila no tiene retiro, o la
-  cantidad retirada es menor que la indicada en la columna opcional «cantidad indicada».
+- **Retiro parcial**: lo retirado en el mes es menor que la «cantidad indicada» (columna
+  opcional de la planilla). Varias entregas del mismo fármaco no lo vuelven parcial.
 - **No retirado**: el medicamento no aparece en la planilla del mes o aparece sin retiro.
 - Sin planilla cargada para ese mes: sin estado (None).
 
-El medicamento es texto libre en los dos lados: coinciden si comparten una palabra de 4 o más
-letras que no sea una forma farmacéutica o unidad («Sertralina 50 mg» ~ «SERTRALINA COMP»).
+El medicamento es texto libre en los dos lados: coinciden si comparten el principio activo
+(palabras de la canasta del Convenio 002), sin contar formas farmacéuticas, sales ni genéricos
+(«ácido», «clorhidrato»…). Los encabezados se reconocen por nombre exacto normalizado.
 """
 
 from __future__ import annotations
@@ -36,11 +37,15 @@ RETIRO_PARCIAL = "Retiro parcial"
 MAX_FILAS = 20_000
 
 _NO_SIGNIFICATIVAS = {
-    "comprimido", "comprimidos", "comp", "tableta", "tabletas", "capsula", "capsulas",
-    "jarabe", "gotas", "solucion", "oral", "liberacion", "prolongada", "recubierto",
-    "recubiertos", "envase", "caja", "unidad", "unidades",
+    "comprimido", "comprimidos", "comp", "tableta", "tabletas", "tabl", "capsula", "capsulas",
+    "caps", "jarabe", "gotas", "solucion", "oral", "liberacion", "prolongada", "recubierto",
+    "recubiertos", "recu", "envase", "caja", "unidad", "unidades", "retard", "forte",
+    # Sales y genéricos: no identifican el principio activo («ácido valproico» ≠ «ácido fólico»,
+    # «sertralina clorhidrato» ≠ «fluoxetina clorhidrato»).
+    "acido", "clorhidrato", "hidrocloruro", "sodico", "sodio", "potasico", "potasio", "calcico",
+    "calcio", "magnesico", "maleato", "fumarato", "hemifumarato", "succinato", "bromhidrato",
+    "mesilato", "besilato", "oxalato", "citrato", "tartrato", "monohidrato", "dihidrato",
 }
-
 
 class PlanillaInvalida(ValueError):
     """La planilla no se puede leer o no trae las columnas mínimas."""
@@ -79,36 +84,53 @@ def normalizar_rut(valor: object) -> str | None:
 def palabras(medicamento: str) -> set[str]:
     return {
         p for p in re.findall(r"[a-z]+", _clave(medicamento))
-        if len(p) >= 4 and p not in _NO_SIGNIFICATIVAS
+        if len(p) >= 5 and p not in _NO_SIGNIFICATIVAS
     }
 
 
-def mismo_medicamento(a: str, b: str) -> bool:
-    return bool(palabras(a) & palabras(b))
+def mismo_medicamento(a: str, b: str, principios: frozenset[str] = frozenset()) -> bool:
+    """Mismo principio activo. Con el catálogo de principios (canasta Convenio 002), deben
+    compartir una palabra que sea principio activo; si ninguno de los dos nombra uno conocido
+    (p. ej. una marca), basta una palabra significativa en común."""
+    pa, pb = palabras(a), palabras(b)
+    comunes = pa & pb
+    if not comunes:
+        return False
+    if principios and (pa & principios or pb & principios):
+        return bool(comunes & principios)
+    return True
 
 
 # ── Lectura ────────────────────────────────────────────────────────────────────
 
+# Encabezados aceptados (normalizados: sin tildes, minúsculas, «_» y signos como espacio).
+# Coincidencia exacta: «Fecha receta», «Nombre medicamento» o «Retiro (S/N)» no se confunden.
 _COLUMNAS = {
-    "rut": ("rut",),
-    "paciente": ("paciente", "nombre", "beneficiario"),
-    "medicamento": ("medicamento", "farmaco", "producto", "glosa", "descripcion"),
-    "cantidad_indicada": ("cantidad indicada", "cantidad recetada", "cantidad solicitada"),
-    "cantidad": ("cantidad",),
-    "fecha_retiro": ("fecha de retiro", "fecha retiro", "retiro", "fecha"),
+    "rut": ("rut", "rut paciente", "rut beneficiario", "run"),
+    "paciente": ("paciente", "nombre", "nombre paciente", "nombre beneficiario", "beneficiario"),
+    "medicamento": (
+        "medicamento", "farmaco", "producto", "glosa", "glosa prestacion", "descripcion",
+        "nombre medicamento", "medicamento retirado", "nombre farmaco",
+    ),
+    "cantidad_indicada": ("cantidad indicada", "cantidad recetada", "cantidad solicitada", "cantidad prescrita"),
+    "cantidad": ("cantidad", "cantidad retirada", "cantidad dispensada", "cantidad entregada", "unidades"),
+    "fecha_retiro": (
+        "fecha retiro", "fecha de retiro", "fecha dispensacion", "fecha de dispensacion",
+        "fecha entrega", "fecha de entrega",
+    ),
 }
 
 
+def _encabezado(celda: object) -> str:
+    return " ".join(re.findall(r"[a-z0-9]+", _clave(str(celda or "")).replace("_", " ")))
+
+
 def _mapear_encabezado(celdas: list[object]) -> dict[str, int] | None:
-    textos = [_clave(c) if c is not None else "" for c in celdas]
+    textos = [_encabezado(c) for c in celdas]
     mapa: dict[str, int] = {}
     for campo, claves in _COLUMNAS.items():
         for i, t in enumerate(textos):
-            if i in mapa.values() or not t:
-                continue
-            if any(t == k or t.startswith(k) for k in claves):
-                if campo == "cantidad" and any(t.startswith(k) for k in _COLUMNAS["cantidad_indicada"]):
-                    continue
+            if i not in mapa.values() and t in claves:
                 mapa[campo] = i
                 break
     return mapa if {"rut", "medicamento"} <= mapa.keys() else None
@@ -147,8 +169,14 @@ MAX_XML_HOJA = 60 * 1024 * 1024  # tamaño descomprimido máximo de la hoja (ant
 def _filas_crudas(contenido: bytes, nombre: str) -> list[list[object]]:
     """Filas de la planilla, con tope de filas y columnas (no se lee más de lo necesario)."""
     if nombre.lower().endswith(".csv"):
-        texto = contenido.decode("utf-8-sig", errors="replace")
-        dialecto = csv.Sniffer().sniff(texto[:2048], delimiters=",;\t") if texto.strip() else csv.excel
+        try:
+            texto = contenido.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            texto = contenido.decode("cp1252", errors="replace")  # CSV guardado por Excel en Windows
+        try:
+            dialecto = csv.Sniffer().sniff(texto[:2048], delimiters=",;\t")
+        except csv.Error:
+            dialecto = csv.excel
         lector = csv.reader(io.StringIO(texto), dialecto)
         return [list(r)[:MAX_COLUMNAS] for r in islice(lector, _MAX_FILAS_LEIDAS)]
     import zipfile
@@ -198,20 +226,23 @@ def leer_planilla(contenido: bytes, nombre: str) -> ResultadoLectura:
         if not rut or not medicamento:
             res.errores.append(f"Fila {n}: falta el RUT o el medicamento.")
             continue
-        try:
-            res.filas.append(
-                FilaPlanilla(
-                    fila=n,
-                    rut=rut,
-                    paciente=(str(get("paciente")).strip()[:160] or None) if get("paciente") else None,
-                    medicamento=medicamento[:200],
-                    cantidad=_entero(get("cantidad")),
-                    fecha_retiro=_fecha(get("fecha_retiro")),
-                    cantidad_indicada=_entero(get("cantidad_indicada")),
-                )
+        # Una fecha o cantidad ilegible no descarta la fila: se guarda sin ese dato y se avisa.
+        valores = {}
+        for campo, leer in (("cantidad", _entero), ("fecha_retiro", _fecha), ("cantidad_indicada", _entero)):
+            try:
+                valores[campo] = leer(get(campo))
+            except ValueError as exc:
+                valores[campo] = None
+                res.errores.append(f"Fila {n}: {exc}; se guardó sin ese dato.")
+        res.filas.append(
+            FilaPlanilla(
+                fila=n,
+                rut=rut,
+                paciente=(str(get("paciente")).strip()[:160] or None) if get("paciente") else None,
+                medicamento=medicamento[:200],
+                **valores,
             )
-        except ValueError as exc:
-            res.errores.append(f"Fila {n}: {exc}.")
+        )
     return res
 
 
@@ -259,30 +290,41 @@ class CruceRetiros:
 
     def __init__(self, db: Session, meses: set[str]):
         self.meses_con_planilla: set[str] = set()
+        self.principios: frozenset[str] = frozenset()
         self.por_rut: dict[tuple[str, str], list[RetiroExternalizado]] = {}
         if not meses:
             return
         for r in db.scalars(select(RetiroExternalizado).where(RetiroExternalizado.mes.in_(sorted(meses)))):
             self.meses_con_planilla.add(r.mes)
             self.por_rut.setdefault((r.mes, r.rut), []).append(r)
+        if self.meses_con_planilla:
+            from app.models.farmaco_convenio import FarmacoCanasta
+
+            self.principios = frozenset(
+                p for pa in db.scalars(select(FarmacoCanasta.principio_activo).distinct()) if pa
+                for p in palabras(pa)
+            )
 
     def estado(self, rut: str | None, medicamento: str, fecha: date) -> EstadoRetiro:
         mes = _mes(fecha)
         if mes not in self.meses_con_planilla:
             return EstadoRetiro(None, None)
         clave = normalizar_rut(rut)
-        filas = [r for r in self.por_rut.get((mes, clave or ""), []) if mismo_medicamento(r.medicamento, medicamento)]
+        filas = [
+            r for r in self.por_rut.get((mes, clave or ""), [])
+            if mismo_medicamento(r.medicamento, medicamento, self.principios)
+        ]
         if not filas:
             return EstadoRetiro(NO_RETIRADO, "No aparece en la planilla del mes")
         retiradas = [r for r in filas if r.fecha_retiro is not None and (r.cantidad is None or r.cantidad > 0)]
-        incompletas = [
-            r for r in retiradas
-            if r.cantidad is not None and r.cantidad_indicada is not None and r.cantidad < r.cantidad_indicada
-        ]
         if not retiradas:
             return EstadoRetiro(NO_RETIRADO, "En la planilla, sin retiro")
-        fechas = sorted({r.fecha_retiro for r in filas if r.fecha_retiro})
-        detalle = ", ".join(f.strftime("%d-%m-%Y") for f in fechas) or None
-        if incompletas or len(retiradas) < len(filas):
-            return EstadoRetiro(RETIRO_PARCIAL, detalle)
+        fechas = sorted({r.fecha_retiro for r in retiradas})
+        detalle = ", ".join(f.strftime("%d-%m-%Y") for f in fechas)
+        # Parcial solo por cantidad: se retiró menos de lo indicado. Varias filas del mismo
+        # fármaco (entregas separadas) no inventan un retiro parcial.
+        retirado = sum(r.cantidad or 0 for r in retiradas)
+        indicado = max((r.cantidad_indicada or 0 for r in filas), default=0)
+        if indicado and all(r.cantidad is not None for r in retiradas) and retirado < indicado:
+            return EstadoRetiro(RETIRO_PARCIAL, f"{detalle} · {retirado} de {indicado}")
         return EstadoRetiro(RETIRADO, detalle)

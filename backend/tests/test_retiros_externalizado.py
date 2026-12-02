@@ -36,6 +36,13 @@ def test_utilidades():
     assert mismo_medicamento("Sertralina 50 mg", "SERTRALINA COMP 50MG")
     assert not mismo_medicamento("Sertralina", "Quetiapina")
     assert not mismo_medicamento("Comprimidos 50", "comprimidos recubiertos")
+    # Sales y genéricos no hacen coincidir principios distintos.
+    assert not mismo_medicamento("Acido valproico 500 mg", "ACIDO FOLICO 1MG")
+    assert not mismo_medicamento("Sertralina clorhidrato", "Fluoxetina clorhidrato")
+    # Con el catálogo de principios, la marca sola no basta: debe coincidir el principio.
+    principios = frozenset({"clotiazepam", "quetiapina"})
+    assert mismo_medicamento("Clotiazepam 5 mg", "BETIS CLOTIAZEPAM 5MG.CAJ", principios)
+    assert not mismo_medicamento("BETIS CLOTIAZEPAM", "BETIS QUETIAPINA", principios)
 
 
 def test_lee_xlsx_con_titulo_y_csv():
@@ -64,7 +71,7 @@ def test_cruce_retirado_no_retirado_y_parcial(as_coordinacion, db_session):
     r = _subir(as_coordinacion, _xlsx([
         (rut, "Retiros Uno", "SERTRALINA COMP", 30, date(2031, 5, 3)),
         (rut, "Retiros Uno", "Quetiapina", 15, date(2031, 5, 4)),
-        (rut, "Retiros Uno", "Quetiapina", None, None),  # segunda entrega no retirada
+        (rut, "Retiros Uno", "Quetiapina", None, None),  # segunda línea sin retiro: no la vuelve parcial
         (rut, "Retiros Uno", "Clonazepam", None, None),
     ]))
     assert r.status_code == 200, r.text
@@ -73,7 +80,7 @@ def test_cruce_retirado_no_retirado_y_parcial(as_coordinacion, db_session):
     estado = {i["farmaco"]: i["retiro"] for i in _items(as_coordinacion, "Retiros Uno")}
     assert estado == {
         "Sertralina 50 mg": "Retirado",
-        "Quetiapina 25 mg": "Retiro parcial",
+        "Quetiapina 25 mg": "Retirado",
         "Clonazepam 0,5 mg": "No retirado",
         "Escitalopram 10 mg": "No retirado",
     }
@@ -82,7 +89,7 @@ def test_cruce_retirado_no_retirado_y_parcial(as_coordinacion, db_session):
     ws = load_workbook(io.BytesIO(excel.content)).active
     enc = [c.value for c in ws[1]]
     assert "Retiro" in enc and "Fecha de retiro" in enc
-    assert {"Retirado", "Retiro parcial", "No retirado"} <= {row[enc.index("Retiro")] for row in ws.iter_rows(min_row=2, values_only=True)}
+    assert {"Retirado", "No retirado"} <= {row[enc.index("Retiro")] for row in ws.iter_rows(min_row=2, values_only=True)}
 
 
 def test_cantidad_menor_a_la_indicada_es_parcial_y_resubir_reemplaza(as_coordinacion, db_session):
@@ -107,3 +114,24 @@ def test_planilla_invalida(as_coordinacion):
     assert _subir(as_coordinacion, b"x", nombre="a.pdf").status_code == 415
     assert as_coordinacion.post(f"{URL}/retiros", params={"mes": "2031-13"},
                                 files={"file": ("a.xlsx", b"x")}).status_code == 422
+
+
+def test_encabezados_exactos_y_filas_con_datos_ilegibles():
+    enc = ("RUT", "Nombre medicamento", "Fecha receta", "Retiro (S/N)", "Cantidad", "Fecha de retiro")
+    r = leer_planilla(_xlsx([("11.111.111-1", "Sertralina", "01-05-2031", "S", "diez", "fecha?")], enc), "x.xlsx")
+    [f] = r.filas
+    assert (f.medicamento, f.paciente, f.cantidad, f.fecha_retiro) == ("Sertralina", None, None, None)
+    assert len(r.errores) == 2 and all("se guardó sin ese dato" in e for e in r.errores)
+
+
+def test_csv_en_cp1252_y_sin_delimitador_reconocible():
+    contenido = "RUT;Medicamento;Fecha retiro\n11111111-1;Ácido valproico;03-05-2031\n".encode("cp1252")
+    [f] = leer_planilla(contenido, "x.csv").filas
+    assert (f.medicamento, f.fecha_retiro) == ("Ácido valproico", date(2031, 5, 3))
+    # Una sola columna: el sniffer no reconoce delimitador; debe ser planilla inválida, no un 500.
+    import pytest
+
+    from app.services.retiros_externalizado import PlanillaInvalida
+
+    with pytest.raises(PlanillaInvalida):
+        leer_planilla(b"rut\n11111111-1\n", "x.csv")
