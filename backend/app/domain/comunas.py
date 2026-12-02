@@ -410,3 +410,13 @@ def codigo_region(nombre: str | None) -> str | None:
     if not nombre or not nombre.strip():
         return None
     return _REGION_POR_NOMBRE.get(clave_texto(nombre))
+
+
+def region_coherente(region: str | None, comuna: str | None) -> str | None:
+    """La región que corresponde guardar (QA-003, QA 25-11).
+
+    Si la comuna es una comuna conocida (CUT 2018), manda su región: la ficha no puede
+    decir «Maule» con comuna «Concepción». Si la comuna no se reconoce, queda la región
+    que venía.
+    """
+    return region_de_comuna(comuna) or region

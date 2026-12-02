@@ -16,11 +16,11 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, time, timezone
 from typing import Any
 
-from sqlalchemy import and_, exists, or_, select
+from sqlalchemy import and_, exists, select
 from sqlalchemy.orm import Session
 
 from app.audit.service import record_audit
-from app.domain.comunas import region_de_comuna
+from app.domain.comunas import region_coherente, region_de_comuna
 from app.domain.enums import EstadoRegistroPaciente, OrigenPaciente
 from app.domain.enums_alertas import EstadoAlerta, TipoAlerta
 from app.integrations.salutem.models import EstadoCitaSalutem
@@ -48,6 +48,11 @@ def _texto(valor: Any, maximo: int) -> str | None:
         return None
     limpio = str(valor).strip()
     return limpio[:maximo] or None
+
+
+def _telefono(c: dict[str, Any]) -> str | None:
+    """Teléfono de la persona en SALUTEM: el móvil y, si no hay, el fijo (QA-003, 25-11)."""
+    return _texto(c.get("telefonoMovil"), 30) or _texto(c.get("telefonoFijo"), 30)
 
 
 def _sexo(valor: Any) -> str | None:
@@ -80,7 +85,7 @@ def paciente_desde_persona(persona: SalutemPersona, hoy: date) -> Paciente:
         edad=_edad(c.get("fechaNacimiento"), hoy),
         region=region_de_comuna(c.get("comuna") if isinstance(c.get("comuna"), str) else None),
         comuna=_texto(c.get("comuna"), 80),
-        telefono=_texto(c.get("telefonoMovil"), 30),
+        telefono=_telefono(c),
         correo=_texto(c.get("email"), 120),
         salutem_persona_id=persona.salutem_id,
         estado_registro=EstadoRegistroPaciente.PENDIENTE_FOLIO.value,
@@ -205,13 +210,9 @@ def completar_contacto(db: Session) -> int:
     quedaron en blanco cuando el alta borraba lo que traía el borrador. Devuelve cuántos
     pacientes cambiaron.
     """
-    vacio = or_(
-        Paciente.comuna.is_(None), Paciente.telefono.is_(None),
-        Paciente.correo.is_(None), Paciente.region.is_(None),
-    )
-    filas = db.execute(
-        select(Paciente, SalutemPersona).join(SalutemPersona, cruce_con_paciente()).where(vacio)
-    ).all()
+    # Se revisan todos los vinculados: además de lo vacío, se corrige la región que no
+    # corresponde a la comuna (QA-003, QA 25-11).
+    filas = db.execute(select(Paciente, SalutemPersona).join(SalutemPersona, cruce_con_paciente())).all()
     cambiados: set[int] = set()
     for paciente, persona in filas:
         if paciente.id in cambiados:
@@ -219,7 +220,7 @@ def completar_contacto(db: Session) -> int:
         c = persona.contenido or {}
         nuevos = {
             "comuna": _texto(c.get("comuna"), 80),
-            "telefono": _texto(c.get("telefonoMovil"), 30),
+            "telefono": _telefono(c),
             "correo": _texto(c.get("email"), 120),
         }
         cambio = False
@@ -227,11 +228,10 @@ def completar_contacto(db: Session) -> int:
             if getattr(paciente, campo) is None and valor:
                 setattr(paciente, campo, valor)
                 cambio = True
-        if paciente.region is None:
-            region = region_de_comuna(paciente.comuna)
-            if region:
-                paciente.region = region
-                cambio = True
+        region = region_coherente(paciente.region, paciente.comuna)
+        if region and region != paciente.region:
+            paciente.region = region
+            cambio = True
         if cambio:
             cambiados.add(paciente.id)
     if cambiados:

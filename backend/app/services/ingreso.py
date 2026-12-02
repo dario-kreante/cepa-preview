@@ -6,6 +6,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import select, update
 
 from app.audit.service import record_audit
+from app.domain.comunas import region_coherente
 from app.domain.enums import EstadoRegistroPaciente
 from app.models.ficha_clinica import FichaClinica
 from app.models.imed_payload import ImedPayload
@@ -28,6 +29,9 @@ def _aplicar_datos(paciente: Paciente, data: IngresoCreate) -> None:
         valor = getattr(data, campo)
         if valor is not None:
             setattr(paciente, campo, valor)
+    # La región sigue a la comuna conocida (QA-003, QA 25-11): el alta no pide comuna y la
+    # región elegida a mano podía contradecir la que trajo SALUTEM.
+    paciente.region = region_coherente(paciente.region, paciente.comuna)
 
 
 def _paciente_de_borrador(db, data: IngresoCreate) -> Paciente:
@@ -169,6 +173,9 @@ def actualizar_ingreso(db, ingreso_id: int, data: IngresoUpdate) -> Ingreso:
             valor = valor.value
         destino = ingreso.paciente if campo in _CAMPOS_PACIENTE else ingreso
         setattr(destino, campo, valor)
+    if {"region", "comuna"} & cambios.keys():
+        paciente = ingreso.paciente
+        paciente.region = region_coherente(paciente.region, paciente.comuna)
     db.flush()
     return ingreso
 

@@ -43,3 +43,59 @@ def test_completar_contacto_rellena_solo_lo_vacio(db_session):
     assert (con_datos.region, con_datos.comuna, con_datos.telefono, con_datos.correo) == (
         "Ñuble", "Chillán", "+56900000000", "bea@x.cl")
     assert completar_contacto(db_session) == 0
+
+
+# ── QA 25-11: teléfono y región que no coincidía con la comuna ──────────────
+
+
+def test_telefono_fijo_si_no_hay_movil(db_session):
+    _persona(db_session, 7300, identificacion="11111111-1", comuna="Temuco",
+             telefonoMovil="", telefonoFijo="452123456", email="x@correo.cl")
+    p = Paciente(nombre="CARLA", rut="111111111", estado_registro="completo")
+    db_session.add(p)
+    db_session.flush()
+
+    assert completar_contacto(db_session) == 1
+    assert (p.telefono, p.comuna, p.region) == ("452123456", "Temuco", "La Araucanía")
+
+
+def test_completar_contacto_corrige_la_region_que_no_es_de_la_comuna(db_session):
+    _persona(db_session, 7400, identificacion="22222222-2", comuna="Concepción")
+    p = Paciente(nombre="DANI", rut="222222222", estado_registro="completo",
+                 region="Maule", comuna="Concepción", telefono="1", correo="d@x.cl")
+    db_session.add(p)
+    db_session.flush()
+
+    assert completar_contacto(db_session) == 1
+    assert p.region == "Biobío"
+    assert completar_contacto(db_session) == 0
+
+
+def test_alta_del_borrador_deja_la_region_de_su_comuna(as_admin, db_session):
+    p = _borrador(db_session, comuna="Concepción", telefono="+56912345678", correo="ana@correo.cl")
+
+    r = as_admin.post("/api/v1/ingresos", json=_payload(paciente_id=p.id, region="Maule"))
+
+    assert r.status_code == 201, r.text
+    db_session.expire_all()
+    p = db_session.get(Paciente, p.id)
+    assert (p.region, p.comuna, p.telefono) == ("Biobío", "Concepción", "+56912345678")
+
+
+def test_editar_la_comuna_ajusta_la_region(as_admin, db_session):
+    p = _borrador(db_session, comuna="Talca", telefono="1", correo="a@x.cl")
+    ing = as_admin.post("/api/v1/ingresos", json=_payload(paciente_id=p.id)).json()
+
+    r = as_admin.put(f"/api/v1/ingresos/{ing["id"]}", json={"comuna": "Temuco", "region": "Maule"})
+
+    assert r.status_code == 200, r.text
+    db_session.expire_all()
+    assert db_session.get(Paciente, p.id).region == "La Araucanía"
+
+
+def test_comuna_desconocida_conserva_la_region(as_admin, db_session):
+    p = _borrador(db_session, comuna="Villa inventada")
+    r = as_admin.post("/api/v1/ingresos", json=_payload(paciente_id=p.id, region="Maule"))
+    assert r.status_code == 201, r.text
+    db_session.expire_all()
+    assert db_session.get(Paciente, p.id).region == "Maule"
