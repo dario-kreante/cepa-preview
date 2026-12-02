@@ -17,7 +17,7 @@ import re
 import unicodedata
 from dataclasses import dataclass, field
 
-from sqlalchemy import select
+from sqlalchemy import select, true
 from sqlalchemy.orm import Session
 
 from app.domain.enums_alertas import TipoAlerta as T
@@ -61,7 +61,7 @@ def correos_de_tipo(db: Session, tipo: str) -> list[str]:
     return list(
         db.scalars(
             select(AlertaDestinatario.correo)
-            .where(AlertaDestinatario.tipo == tipo, AlertaDestinatario.activo.is_(True))
+            .where(AlertaDestinatario.tipo == tipo, AlertaDestinatario.activo == true())
             .order_by(AlertaDestinatario.correo)
         )
     )
