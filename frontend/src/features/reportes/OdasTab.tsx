@@ -16,7 +16,7 @@ import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { cn, fmtDate } from "@/lib/utils";
 import { CargarReporteIslDialog } from "./CargarReporteIslDialog";
-import type { EstadoGestion, ODAVencidaItem, ProgramaFiltro } from "./api";
+import type { EstadoGestion, FiltrosOdasVencidas, ODAVencidaItem, ProgramaFiltro } from "./api";
 import {
   useCambiarGestionOda,
   useDescargarOdasExcel,
@@ -247,7 +247,7 @@ function Vencidas({ autoCargar }: { autoCargar: boolean }) {
   const filtros = { programa: programa || undefined, region: region || undefined };
   // El Excel trae lo que se ve en pantalla: los filtros de la última consulta, no los que
   // quedaron elegidos en los selectores sin consultar.
-  const [consultados, setConsultados] = useState<typeof filtros>({});
+  const [consultados, setConsultados] = useState<FiltrosOdasVencidas>({});
   const [cargaAbierta, setCargaAbierta] = useState(false);
   // Gestión cambiada en esta sesión (se ve de inmediato; el backend es la fuente de verdad).
   const [gestion, setGestion] = useState<Record<number, EstadoGestion>>({});
