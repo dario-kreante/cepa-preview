@@ -139,9 +139,10 @@ def test_patch_cita_sin_auth(client, cita_agendada):
 
 # ── TC-DD1-06: Auditor no puede PATCH (403) ───────────────────────────────────
 
-def test_patch_cita_auditor_rechazado(as_auditor, cita_agendada):
+def test_patch_cita_auditor_permitido(as_auditor, cita_agendada):
+    # CA-012 (QA 25-11): perfiles acumulativos; antes este rol recibía 403.
     resp = as_auditor.patch(
         f"/api/v1/citas/{cita_agendada.id}/estado",
         json={"estado": "realizada"},
     )
-    assert resp.status_code == 403
+    assert resp.status_code != 403

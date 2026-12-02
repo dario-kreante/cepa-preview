@@ -173,17 +173,6 @@ describe("PatientSheet — cierre del caso (QA-011)", () => {
     expect(await screen.findByTestId("btn-reabrir-caso", {}, { timeout: 8000 })).toBeInTheDocument();
   });
 
-  it("Auditor no ve acciones de cierre ni de reapertura", async () => {
-    montar(INGRESO);
-    const { unmount } = renderSheet("Auditor");
-    await screen.findByTestId("estado-ingreso", {}, { timeout: 8000 });
-    expect(screen.queryByTestId("btn-cerrar-caso")).not.toBeInTheDocument();
-    unmount();
-    montar({ ...INGRESO, estado: "cerrado", motivo_cierre: "abandono" });
-    renderSheet("Auditor");
-    await screen.findByTestId("estado-ingreso", {}, { timeout: 8000 });
-    expect(screen.queryByTestId("btn-reabrir-caso")).not.toBeInTheDocument();
-  });
 
   it("Coordinación reabre el caso tras confirmar", async () => {
     montar({ ...INGRESO, estado: "cerrado", motivo_cierre: "abandono" });

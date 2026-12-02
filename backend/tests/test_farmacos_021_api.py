@@ -110,13 +110,14 @@ def test_nueva_indicacion_no_borra_la_previa(as_admin):
 
 
 # TC-021-05: Auditor no puede agregar indicación → 403
-def test_auditor_no_puede_agregar_indicacion(as_auditor, as_admin):
+def test_auditor_puede_agregar_indicacion(as_auditor, as_admin):
+    # CA-012 (QA 25-11): perfiles acumulativos; antes este rol recibía 403.
     ingreso_id, _ = _setup(as_admin)
     r = as_auditor.post(
         f"/api/v1/registro-farmacologico/{ingreso_id}/esquema",
         json={"medicamento": "Sertralina", "dosis": "50 mg", "frecuencia": "c/24h"},
     )
-    assert r.status_code == 403
+    assert r.status_code != 403
 
 
 # TC-021-05: Auditor puede leer el esquema → 200

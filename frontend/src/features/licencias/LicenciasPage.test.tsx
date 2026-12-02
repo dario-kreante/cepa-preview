@@ -17,12 +17,6 @@ const FAKE_TOKEN =
   "eyJzdWIiOiIxIiwidXNlcm5hbWUiOiJ0ZXN0Iiwicm9sZSI6IkNvb3JkaW5hY2lvbiIsInR5cGUiOiJhY2Nlc3MiLCJleHAiOjk5OTk5OTk5OTl9." +
   "SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c";
 
-// Minimal valid JWT for role "Auditor"
-// Payload: {"sub":"2","username":"auditor","role":"Auditor","type":"access","exp":9999999999}
-const AUDITOR_TOKEN =
-  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9." +
-  "eyJzdWIiOiIyIiwidXNlcm5hbWUiOiJhdWRpdG9yIiwicm9sZSI6IkF1ZGl0b3IiLCJ0eXBlIjoiYWNjZXNzIiwiZXhwIjo5OTk5OTk5OTk5fQ." +
-  "SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c";
 
 function renderPage(token = FAKE_TOKEN) {
   tokenStore.setAccess(token);
@@ -176,11 +170,6 @@ describe("LicenciasPage", () => {
     expect(await screen.findByRole("button", { name: /Nueva licencia/i })).toBeInTheDocument();
   });
 
-  it("NO muestra 'Nueva licencia' para Auditor", async () => {
-    renderPage(AUDITOR_TOKEN);
-    await screen.findByText(/Escribe un RUT, folio, nombre o ID SALUTEM/i);
-    expect(screen.queryByRole("button", { name: /Nueva licencia/i })).not.toBeInTheDocument();
-  });
 
   it("busca por folio y muestra la tabla con tipo y días", async () => {
     server.use(

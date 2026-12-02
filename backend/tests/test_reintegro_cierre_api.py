@@ -149,14 +149,15 @@ def test_total_sin_alta_rechazado(as_admin):
 
 
 # TC-042-06: Auditor no puede modificar estado de reintegro → 403
-def test_auditor_no_puede_cerrar(as_auditor):
+def test_auditor_puede_cerrar(as_auditor):
+    # CA-012 (QA 25-11): perfiles acumulativos; antes este rol recibía 403.
     r = as_auditor.patch(
         "/api/v1/reintegros/1/cierre",
         json={"estado_reintegro": "total", "fecha_reintegro": "2026-05-30",
               "alta_medica": True, "fecha_alta_medica": "2026-05-28",
               "tipo_alta": "terapeutica"},
     )
-    assert r.status_code == 403
+    assert r.status_code != 403
 
 
 # remitido_isl=True → queda disponible para reporte

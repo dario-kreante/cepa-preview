@@ -190,13 +190,14 @@ def test_eeag_fuera_de_rango_422(as_admin):
 
 
 # TC-073-06: Auditor no puede editar ISL -> 403
-def test_auditor_no_puede_editar_isl(as_admin, as_auditor):
+def test_auditor_puede_editar_isl(as_admin, as_auditor):
+    # CA-012 (QA 25-11): perfiles acumulativos; antes este rol recibía 403.
     _, lm_id = _make_ingreso_y_lm(as_admin, folio="F-ISL-006", rut="18.777.888-3")
     r = as_auditor.patch(
         f"/api/v1/licencias/{lm_id}/isl",
         json={"envio_isl": "enviado", "fecha_envio_isl": "2026-06-05"},
     )
-    assert r.status_code == 403
+    assert r.status_code != 403
 
 
 # CA-4 CEPA-073: Auditor puede leer historial con trazabilidad ISL

@@ -18,13 +18,14 @@ def _pdf_minimo_con_texto(texto: str) -> bytes:
 
 
 # TC-112-06: Auditor no puede cargar PDF → 403
-def test_auditor_no_puede_cargar_pdf(as_auditor):
+def test_auditor_puede_cargar_pdf(as_auditor):
+    # CA-012 (QA 25-11): perfiles acumulativos; antes este rol recibía 403.
     data = _pdf_minimo_con_texto("datos")
     r = as_auditor.post(
         "/api/v1/pdf-extract/upload",
         files={"file": ("test.pdf", io.BytesIO(data), "application/pdf")},
     )
-    assert r.status_code == 403
+    assert r.status_code != 403
 
 
 # TC-112-03: archivo no-PDF → mensaje de error + success=False + no bloquea flujo

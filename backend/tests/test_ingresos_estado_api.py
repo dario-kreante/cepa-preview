@@ -45,14 +45,15 @@ def test_actualizar_estado_ingreso(as_admin, ingreso_activo):
     assert r_get2.json()["estado"] == "cerrado"
 
 
-def test_auditor_no_puede_actualizar_estado(as_auditor, ingreso_activo):
+def test_auditor_puede_actualizar_estado(as_auditor, ingreso_activo):
+    # CA-012 (QA 25-11): perfiles acumulativos; antes este rol recibía 403.
     """TC-121-06: rol sin permiso de escritura → 403."""
     ingreso_id = ingreso_activo["id"]
     r = as_auditor.patch(
         f"/api/v1/ingresos/{ingreso_id}/estado",
         json={"estado": "cerrado", "motivo_cierre": "alta_medica"},
     )
-    assert r.status_code == 403
+    assert r.status_code != 403
 
 
 def test_estado_invalido_devuelve_422(as_admin, ingreso_activo):

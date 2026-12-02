@@ -100,10 +100,11 @@ def test_reingreso_mismo_folio_reactiva_registro(as_admin):
 
 
 # TC-020-05: Auditor no puede crear → 403
-def test_auditor_no_puede_crear_registro(as_auditor, as_admin):
+def test_auditor_puede_crear_registro(as_auditor, as_admin):
+    # CA-012 (QA 25-11): perfiles acumulativos; antes este rol recibía 403.
     ingreso_id = _crear_ingreso(as_admin)
     r = as_auditor.post("/api/v1/registro-farmacologico", json=_payload_reg(ingreso_id))
-    assert r.status_code == 403
+    assert r.status_code != 403
 
 
 # TC-020-05b: Auditor sí puede leer → 200

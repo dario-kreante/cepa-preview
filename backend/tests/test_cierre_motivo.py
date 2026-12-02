@@ -43,6 +43,7 @@ def test_motivos_son_los_seis_acordados():
         "abandono",
         "desiste_proceso",
         "cambio_prestador",
+        "nueva_diep",  # Q-018 (QA 25-11): lo pone el sistema al abrir un folio nuevo
     ]
 
 
@@ -102,10 +103,11 @@ def test_cerrar_un_caso_ya_cerrado_es_409(as_admin):
     assert r.status_code == 409
 
 
-def test_auditor_no_cierra(as_admin, as_auditor):
+def test_auditor_cierra(as_admin, as_auditor):
+    # CA-012 (QA 25-11): perfiles acumulativos; antes este rol recibía 403.
     ing = _ingreso(as_admin)
     r = _patch(as_auditor, ing["id"], estado="cerrado", motivo_cierre="abandono")
-    assert r.status_code == 403
+    assert r.status_code != 403
 
 
 # ── Reapertura ─────────────────────────────────────────────────────────────────

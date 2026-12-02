@@ -52,15 +52,11 @@ describe("ConfiguracionPage (COMP-2609-02)", () => {
     expect(screen.queryByRole("link", { name: /Umbrales de alerta/i })).not.toBeInTheDocument();
   });
 
-  it.each(["Auditor"] as const)(
-    "%s solo ve ventanas de proceso",
-    (rol) => {
-      renderComo(rol);
-      expect(screen.getByRole("link", { name: /Ventanas de proceso/i })).toBeInTheDocument();
-      expect(screen.queryByRole("link", { name: /Usuarios y roles/i })).not.toBeInTheDocument();
-      expect(screen.queryByRole("link", { name: /Formularios dinámicos/i })).not.toBeInTheDocument();
-      expect(screen.queryByRole("link", { name: /Umbrales de alerta/i })).not.toBeInTheDocument();
-      expect(screen.queryByRole("link", { name: /Profesionales/i })).not.toBeInTheDocument();
-    },
-  );
+  it("CA-012: el Auditor ve lo mismo que el Administrativo (perfiles acumulativos)", () => {
+    renderComo("Auditor");
+    expect(screen.getByRole("link", { name: /Ventanas de proceso/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Profesionales/i })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Usuarios y roles/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Umbrales de alerta/i })).not.toBeInTheDocument();
+  });
 });

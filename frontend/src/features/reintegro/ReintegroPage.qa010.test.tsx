@@ -195,13 +195,6 @@ describe("Lista global de la pestaña Reintegro", () => {
     expect(within(dialogo).getByLabelText(/Razón social/i)).toHaveValue("Agrícola SpA");
   });
 
-  it("sin permiso de escritura no ofrece registrar", async () => {
-    server.use(http.get(`${BASE}/api/v1/reintegros/panel`, () => HttpResponse.json(PANEL)));
-    render_("/reintegro", "Auditor");
-
-    await screen.findByTestId("pendiente-44");
-    expect(screen.queryByTestId("btn-registrar-44")).not.toBeInTheDocument();
-  });
 });
 
 describe("Desde la alerta de proyección (?paciente=&nuevo=1)", () => {
@@ -258,13 +251,6 @@ describe("Desde la alerta de proyección (?paciente=&nuevo=1)", () => {
     expect(screen.queryByRole("dialog", { name: /Nuevo caso de reintegro/i })).not.toBeInTheDocument();
   });
 
-  it("el Auditor ve el paciente pero no se le abre el alta", async () => {
-    servirPaciente(42, []);
-    render_("/reintegro?paciente=42&nuevo=1", "Auditor");
-
-    expect(await screen.findByTestId("paciente-seleccionado")).toHaveTextContent("Paciente Demo");
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  });
 
   it("cerrar el alta no la vuelve a abrir", async () => {
     servirPaciente(42, []);
@@ -312,13 +298,6 @@ describe("Remitido a ISL sin cerrar el caso", () => {
     expect(screen.getByText("Operario")).toBeInTheDocument();
   });
 
-  it("el Auditor no puede marcar la remisión", async () => {
-    servirCaso(caso(7));
-    render_("/reintegro?caso=7", "Auditor");
-
-    await screen.findByTestId("remitido-isl");
-    expect(screen.queryByTestId("btn-remitido-isl")).not.toBeInTheDocument();
-  });
 
   it("valida la fecha sin llamar al servidor", () => {
     expect(validarFechaRemision("", "2026-11-02", "2026-11-24")).toMatch(/Indica la fecha/);

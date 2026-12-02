@@ -248,13 +248,4 @@ describe("AgendaPage", () => {
     await waitFor(() => expect(borrado).toBe("7"));
   });
 
-  it("como Auditor no aparece Registrar contacto", async () => {
-    renderPage(TOKENS.Auditor);
-    await elegirProfesional();
-    await screen.findByText("Ana Soto");
-    expect(
-      screen.queryByRole("button", { name: "Registrar contacto" }),
-    ).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Quitar/ })).not.toBeInTheDocument();
-  });
 });

@@ -143,14 +143,15 @@ def test_auditor_puede_leer_fichas(as_auditor, as_admin, ingreso_existente):
     assert r.status_code == 200
 
 
-def test_auditor_no_puede_hacer_push(as_auditor, ingreso_existente):
+def test_auditor_puede_hacer_push(as_auditor, ingreso_existente):
+    # CA-012 (QA 25-11): perfiles acumulativos; antes este rol recibía 403.
     """TC-121-06: Auditor (solo lectura) no puede hacer push de ficha → 403."""
     folio = ingreso_existente["folio"]
     r = as_auditor.post(
         "/api/v1/fichas-clinicas",
         json={"folio": folio, "origen": "SAM", "contenido": {}},
     )
-    assert r.status_code == 403
+    assert r.status_code != 403
 
 
 def test_pull_fichas_ordenadas_de_la_mas_reciente_a_la_mas_antigua(as_admin, ingreso_existente):

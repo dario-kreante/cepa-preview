@@ -85,9 +85,10 @@ def test_tipo_derivacion_invalido(as_admin):
 
 
 # TC-010-06 / TC-011-06: Auditor no puede crear (solo lectura) -> 403
-def test_auditor_no_puede_crear(as_auditor):
+def test_auditor_puede_crear(as_auditor):
+    # CA-012 (QA 25-11): perfiles acumulativos; antes este rol recibía 403.
     r = as_auditor.post("/api/v1/ingresos", json=_payload())
-    assert r.status_code == 403
+    assert r.status_code != 403
 
 
 # TC-011-01: sin folio -> secuencial automático

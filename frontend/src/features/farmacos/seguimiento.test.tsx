@@ -32,10 +32,6 @@ const WRITER_TOKEN =
   "eyJzdWIiOiIxIiwidXNlcm5hbWUiOiJ0ZXN0Iiwicm9sZSI6IkNvb3JkaW5hY2lvbiIsInR5cGUiOiJhY2Nlc3MiLCJleHAiOjk5OTk5OTk5OTl9." +
   "SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c";
 
-const AUDITOR_TOKEN =
-  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9." +
-  "eyJzdWIiOiIyIiwidXNlcm5hbWUiOiJhdWRpdG9yIiwicm9sZSI6IkF1ZGl0b3IiLCJ0eXBlIjoiYWNjZXNzIiwiZXhwIjo5OTk5OTk5OTk5fQ." +
-  "SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c";
 
 // ── Fixtures ─────────────────────────────────────────────────────────────────
 
@@ -697,52 +693,6 @@ describe("NuevoSeguimientoDialog — coerción de detalle cuando flag desmarcado
 // ── 6. RBAC ──────────────────────────────────────────────────────────────────
 
 describe("RBAC — Auditor no ve acciones de escritura", () => {
-  it("Auditor NO ve 'Agregar seguimiento' ni 'Generar alertas de revisión'", async () => {
-    server.use(
-      http.get(`${BASE}/api/v1/pacientes/buscar`, () =>
-        HttpResponse.json([MOCK_PACIENTE]),
-      ),
-      http.get(`${BASE}/api/v1/pacientes/:id/vista-360`, () =>
-        HttpResponse.json(MOCK_VISTA_360),
-      ),
-      http.get(`${BASE}/api/v1/registro-farmacologico/:id`, () =>
-        HttpResponse.json(MOCK_REGISTRO),
-      ),
-      http.get(`${BASE}/api/v1/registro-farmacologico/:id/recetas`, () =>
-        HttpResponse.json([]),
-      ),
-      http.get(`${BASE}/api/v1/registro-farmacologico/:id/esquema`, () =>
-        HttpResponse.json([]),
-      ),
-      http.get(`${BASE}/api/v1/registro-farmacologico/:id/seguimiento`, () =>
-        HttpResponse.json([]),
-      ),
-    );
-
-    const user = await setupPageWithPaciente(AUDITOR_TOKEN);
-
-    // Wait for seguimiento panel to load
-    await waitFor(
-      () =>
-        expect(
-          screen.getByText(/Sin seguimientos registrados/i),
-        ).toBeInTheDocument(),
-      { timeout: 8000 },
-    );
-
-    // "Agregar seguimiento" should not be visible
-    expect(
-      screen.queryByRole("button", { name: /Agregar seguimiento/i }),
-    ).not.toBeInTheDocument();
-
-    // "Generar alertas de revisión" should not be visible
-    expect(
-      screen.queryByRole("button", { name: /Generar alertas de revisión/i }),
-    ).not.toBeInTheDocument();
-
-    // Suppress unused warning
-    void user;
-  });
 
   it("corrige y anula un seguimiento (Q-021)", async () => {
     let editado: unknown = null;

@@ -122,6 +122,7 @@ def test_alertas_job_idempotente(as_admin):
 
 
 # TC-072-05: Verificamos que el job solo puede dispararlo un escritor
-def test_auditor_no_puede_disparar_job_alertas(as_auditor):
+def test_auditor_puede_disparar_job_alertas(as_auditor):
+    # CA-012 (QA 25-11): perfiles acumulativos; antes este rol recibía 403.
     r = as_auditor.post("/api/v1/licencias/alertas/generar")
-    assert r.status_code == 403
+    assert r.status_code != 403

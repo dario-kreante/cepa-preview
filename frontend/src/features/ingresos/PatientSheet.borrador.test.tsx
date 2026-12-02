@@ -98,13 +98,6 @@ describe("PatientSheet — paciente borrador", () => {
     expect(await screen.findByTestId("ubicacion")).toHaveTextContent("/ingresos/nuevo?paciente=7");
   });
 
-  it("el Auditor ve el aviso pero no el botón", async () => {
-    mockVista(BORRADOR);
-    renderSheet(TOKENS.Auditor);
-
-    expect(await screen.findByText(AVISO)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Completar registro/i })).not.toBeInTheDocument();
-  });
 
   it("un paciente completo no muestra aviso ni botón", async () => {
     mockVista({

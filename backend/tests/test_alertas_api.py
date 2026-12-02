@@ -61,9 +61,10 @@ def test_job_ejecutable_por_admin(as_admin: TestClient):
     assert isinstance(cuerpo["alertas_generadas"], int)
 
 
-def test_job_no_accesible_por_auditor(as_auditor: TestClient):
+def test_job_accesible_por_auditor(as_auditor: TestClient):
+    # CA-012 (QA 25-11): perfiles acumulativos; antes este rol recibía 403.
     resp = as_auditor.post("/api/v1/alertas/ejecutar-job")
-    assert resp.status_code == 403
+    assert resp.status_code != 403
 
 
 # ---------------------------------------------------------------------------
@@ -123,11 +124,12 @@ def test_marcar_alerta_leida(as_admin: TestClient, db_session: Session):
     assert resp.json()["estado"] == "leida"
 
 
-def test_auditor_no_puede_cambiar_estado(as_auditor: TestClient, db_session: Session):
+def test_auditor_puede_cambiar_estado(as_auditor: TestClient, db_session: Session):
+    # CA-012 (QA 25-11): perfiles acumulativos; antes este rol recibía 403.
     # TC-101-04: auditor no puede editar
     alerta = _alerta_en_bd(db_session, usuario_id=1)
     resp = as_auditor.patch(f"/api/v1/alertas/{alerta.id}", json={"estado": "resuelta"})
-    assert resp.status_code == 403
+    assert resp.status_code != 403
 
 
 def test_cambiar_estado_alerta_inexistente(as_admin: TestClient):

@@ -143,20 +143,6 @@ describe("PendientesFolioPage", () => {
 });
 
 describe("Menú · Pendientes de folio", () => {
-  it("no aparece para Auditor (ni se pide la lista)", async () => {
-    let pedida = false;
-    server.use(
-      http.get(`${BASE}/api/v1/pacientes/pendientes-folio`, () => {
-        pedida = true;
-        return HttpResponse.json([]);
-      }),
-    );
-    renderizarMenu(TOKENS.Auditor);
-    // El resto del menú sí está; el item restringido no.
-    expect(await screen.findByText("Controles médicos")).toBeInTheDocument();
-    expect(screen.queryByText("Pendientes de folio")).not.toBeInTheDocument();
-    expect(pedida).toBe(false);
-  });
 
   it("muestra el contador para Administrativo", async () => {
     server.use(

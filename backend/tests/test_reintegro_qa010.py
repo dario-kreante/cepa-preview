@@ -230,12 +230,13 @@ def test_la_fecha_de_remision_no_puede_ser_anterior_al_caso_ni_futura(db_session
     assert "remisión a ISL" in r.json()["detail"]
 
 
-def test_el_auditor_no_puede_marcar_remitido(db_session, as_auditor):
+def test_el_auditor_puede_marcar_remitido(db_session, as_auditor):
+    # CA-012 (QA 25-11): perfiles acumulativos; antes este rol recibía 403.
     caso = _caso_isl(db_session)
 
     r = as_auditor.patch(f"/api/v1/reintegros/{caso.id}/remitido-isl", json={"fecha_remitido_isl": "2026-11-09"})
 
-    assert r.status_code == 403
+    assert r.status_code != 403
 
 
 def test_el_cierre_con_remitido_resuelve_y_sin_remitido_borra_la_fecha(db_session, as_admin):

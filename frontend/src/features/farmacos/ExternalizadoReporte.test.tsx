@@ -17,10 +17,6 @@ const WRITER_TOKEN =
   "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9." +
   "eyJzdWIiOiIxIiwidXNlcm5hbWUiOiJ0ZXN0Iiwicm9sZSI6IkNvb3JkaW5hY2lvbiIsInR5cGUiOiJhY2Nlc3MiLCJleHAiOjk5OTk5OTk5OTl9." +
   "SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c";
-const AUDITOR_TOKEN =
-  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9." +
-  "eyJzdWIiOiIyIiwidXNlcm5hbWUiOiJhdWRpdG9yIiwicm9sZSI6IkF1ZGl0b3IiLCJ0eXBlIjoiYWNjZXNzIiwiZXhwIjo5OTk5OTk5OTk5fQ." +
-  "SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c";
 
 const ITEM = {
   origen: "Receta",
@@ -146,11 +142,6 @@ describe("FarmacosPage — vista del reporte Externalizado", () => {
     expect(screen.queryByLabelText("Buscar pacientes")).toBeNull();
   });
 
-  it("Auditor no ve el reporte", () => {
-    envolver(<FarmacosPage />, AUDITOR_TOKEN);
-    expect(screen.queryByTestId("vista-farmacos-externalizado")).toBeNull();
-    expect(screen.getByLabelText("Buscar pacientes")).toBeTruthy();
-  });
 
   it("carga la planilla del mes y muestra el estado de retiro de cada fármaco (QA-013)", async () => {
     let mesPedido = "";

@@ -82,11 +82,12 @@ def test_oda_lejana_no_alerta(as_admin):
 
 
 # TC-015-06: Auditor no puede registrar ODA -> 403
-def test_auditor_no_registra_oda(as_admin, as_auditor):
+def test_auditor_registra_oda(as_admin, as_auditor):
+    # CA-012 (QA 25-11): perfiles acumulativos; antes este rol recibía 403.
     ing = _ingreso(as_admin)
     venc = (date.today() + timedelta(days=10)).isoformat()
     r = as_auditor.post(
         f"/api/v1/ingresos/{ing['id']}/odas",
         json={"identificador": "ODA-1", "fecha_vencimiento": venc},
     )
-    assert r.status_code == 403
+    assert r.status_code != 403

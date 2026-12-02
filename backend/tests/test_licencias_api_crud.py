@@ -100,9 +100,10 @@ def test_tipo_lm_invalido_422(as_admin):
 
 
 # TC-070-06: Auditor no puede crear -> 403
-def test_auditor_no_puede_crear_lm(as_auditor):
+def test_auditor_puede_crear_lm(as_auditor):
+    # CA-012 (QA 25-11): perfiles acumulativos; antes este rol recibía 403.
     r = as_auditor.post("/api/v1/licencias", json=_payload_lm(1))
-    assert r.status_code == 403
+    assert r.status_code != 403
 
 
 # Auditor puede leer historial -> 200
@@ -126,14 +127,15 @@ def test_anular_lm_cambia_campo_anulada(as_admin):
 
 
 # Auditor no puede anular -> 403
-def test_auditor_no_puede_anular(as_admin, as_auditor):
+def test_auditor_puede_anular(as_admin, as_auditor):
+    # CA-012 (QA 25-11): perfiles acumulativos; antes este rol recibía 403.
     ing_id = _payload_ingreso(as_admin, folio="F-LIC-008")
     lm_id = as_admin.post("/api/v1/licencias", json=_payload_lm(ing_id)).json()["id"]
     r = as_auditor.patch(
         f"/api/v1/licencias/{lm_id}/anular",
         json={"observaciones": "intento de anulación"},
     )
-    assert r.status_code == 403
+    assert r.status_code != 403
 
 
 # GAF de la atención de SALUTEM: se puede registrar el tramo al crear la licencia.

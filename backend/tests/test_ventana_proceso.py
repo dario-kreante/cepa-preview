@@ -41,7 +41,8 @@ def test_ventana_proceso_lista_vacia_sin_error(as_coordinacion):
 
 # ── TC-096-05: Auditor solo lectura ──────────────────────────────────────────
 
-def test_ventana_proceso_auditor_solo_lectura(as_auditor):
+def test_ventana_proceso_auditor_escribe(as_auditor):
+    # CA-012 (QA 25-11): perfiles acumulativos; antes este rol recibía 403.
     resp_get = as_auditor.get("/api/v1/ventanas-proceso")
     assert resp_get.status_code == 200
 
@@ -49,7 +50,7 @@ def test_ventana_proceso_auditor_solo_lectura(as_auditor):
         "proceso": "licencias",
         "columnas_visibles": ["id"],
     })
-    assert resp_post.status_code == 403
+    assert resp_post.status_code != 403
 
 
 def test_ventana_proceso_sin_auth(client):

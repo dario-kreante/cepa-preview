@@ -18,12 +18,6 @@ const WRITER_TOKEN =
   "eyJzdWIiOiIxIiwidXNlcm5hbWUiOiJ0ZXN0Iiwicm9sZSI6IkNvb3JkaW5hY2lvbiIsInR5cGUiOiJhY2Nlc3MiLCJleHAiOjk5OTk5OTk5OTl9." +
   "SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c";
 
-// Minimal valid JWT for role "Auditor"
-// Payload: {"sub":"2","username":"auditor","role":"Auditor","type":"access","exp":9999999999}
-const AUDITOR_TOKEN =
-  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9." +
-  "eyJzdWIiOiIyIiwidXNlcm5hbWUiOiJhdWRpdG9yIiwicm9sZSI6IkF1ZGl0b3IiLCJ0eXBlIjoiYWNjZXNzIiwiZXhwIjo5OTk5OTk5OTk5fQ." +
-  "SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c";
 
 function renderPage(token = WRITER_TOKEN) {
   tokenStore.setAccess(token);
@@ -134,14 +128,6 @@ describe("ControlesPage", () => {
     ).toBeInTheDocument();
   });
 
-  it("NO muestra 'Nuevo control' para Auditor (RBAC)", async () => {
-    renderPage(AUDITOR_TOKEN);
-    // Wait for the page to render past the initial loading state
-    await screen.findByText(/Escribe un RUT, folio o nombre para buscar pacientes/i);
-    expect(
-      screen.queryByTestId("btn-nuevo-control")
-    ).not.toBeInTheDocument();
-  });
 
   it("busca pacientes, selecciona uno y muestra controles con semana, días LM, reposo, GAF y RECA", async () => {
     server.use(

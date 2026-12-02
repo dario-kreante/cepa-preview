@@ -125,13 +125,14 @@ def test_listar_seguimientos(as_admin):
 
 
 # TC-023-05: Auditor no puede crear seguimiento → 403
-def test_auditor_no_puede_crear_seguimiento(as_auditor, as_admin):
+def test_auditor_puede_crear_seguimiento(as_auditor, as_admin):
+    # CA-012 (QA 25-11): perfiles acumulativos; antes este rol recibía 403.
     ingreso_id = _setup_registro(as_admin, rut="18.181.818-2")
     r = as_auditor.post(
         f"/api/v1/registro-farmacologico/{ingreso_id}/seguimiento",
         json={"disminucion_farmacos": False, "cambio_esquema": False},
     )
-    assert r.status_code == 403
+    assert r.status_code != 403
 
 
 # TC-023-05: Auditor puede leer seguimiento → 200

@@ -118,8 +118,9 @@ def test_crear_nombre_vacio_422(as_admin: TestClient):
     assert as_admin.post("/api/v1/profesionales", json={"nombre": "   "}).status_code == 422
 
 
-def test_auditor_no_puede_crear(as_auditor: TestClient):
-    assert as_auditor.post("/api/v1/profesionales", json={"nombre": "Dr. X"}).status_code == 403
+def test_auditor_puede_crear(as_auditor: TestClient):
+    # CA-012 (QA 25-11): perfiles acumulativos; antes este rol recibía 403.
+    assert as_auditor.post("/api/v1/profesionales", json={"nombre": "Dr. X"}).status_code != 403
 
 
 def test_editar_y_desactivar(as_admin: TestClient):

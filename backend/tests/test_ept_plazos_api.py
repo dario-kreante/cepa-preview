@@ -128,7 +128,8 @@ def test_registrar_envio_marca_cumplido(as_admin, ingreso_fixture):
 
 
 # TC-032-06: Auditor solo lectura en plazos → 403 para editar
-def test_auditor_no_puede_editar_plazos(as_admin, as_auditor, ingreso_fixture):
+def test_auditor_puede_editar_plazos(as_admin, as_auditor, ingreso_fixture):
+    # CA-012 (QA 25-11): perfiles acumulativos; antes este rol recibía 403.
     caso_id = _crear_caso(as_admin, ingreso_fixture.id)
     as_admin.post(
         f"/api/v1/casos-ept/{caso_id}/plazos",
@@ -138,7 +139,7 @@ def test_auditor_no_puede_editar_plazos(as_admin, as_auditor, ingreso_fixture):
         f"/api/v1/casos-ept/{caso_id}/plazos",
         json={"fecha_envio": "2026-06-20"},
     )
-    assert r.status_code == 403
+    assert r.status_code != 403
 
 
 # CA-5: Auditor puede leer plazos en solo lectura

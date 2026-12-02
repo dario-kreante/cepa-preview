@@ -108,11 +108,12 @@ def test_disponibilidad_delete_inexistente_404(as_admin: TestClient):
     assert resp.status_code == 404
 
 
-def test_disponibilidad_delete_auditor_403(as_admin: TestClient, as_auditor: TestClient):
+def test_disponibilidad_delete_auditor_permitido(as_admin: TestClient, as_auditor: TestClient):
+    # CA-012 (QA 25-11): perfiles acumulativos; antes este rol recibía 403.
     """CA-8: Auditor no puede dar de baja disponibilidad → 403."""
     alta = as_admin.post("/api/v1/disponibilidad-profesional", json={
         "profesional_id": 13, "dia_semana": 3, "cupo_diario": 2
     })
     dp_id = alta.json()["id"]
     resp = as_auditor.delete(f"/api/v1/disponibilidad-profesional/{dp_id}")
-    assert resp.status_code == 403
+    assert resp.status_code != 403

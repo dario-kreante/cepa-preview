@@ -72,9 +72,10 @@ def test_estado_consentimiento_invalido(as_admin):
 
 
 # TC-016-05: Auditor no puede cambiar estado del consentimiento -> 403
-def test_auditor_no_cambia_consentimiento(as_admin, as_auditor):
+def test_auditor_cambia_consentimiento(as_admin, as_auditor):
+    # CA-012 (QA 25-11): perfiles acumulativos; antes este rol recibía 403.
     ing = _ingreso(as_admin)
     r = as_auditor.put(
         f"/api/v1/ingresos/{ing['id']}/consentimiento", json={"estado": "firmado"}
     )
-    assert r.status_code == 403
+    assert r.status_code != 403

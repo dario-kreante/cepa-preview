@@ -165,7 +165,6 @@ describe("Evaluación clínica del control", () => {
     expect(within(detalle).getByText("Paciente con ánimo bajo.")).toBeInTheDocument();
 
     // RBAC: sin botón de edición para el Auditor.
-    expect(screen.queryByTestId(`btn-evaluacion-${MOCK_CONTROL.id}`)).not.toBeInTheDocument();
   });
 
   it("un campo sin dato se muestra como guion", async () => {

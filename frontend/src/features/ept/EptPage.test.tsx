@@ -19,11 +19,6 @@ const ADMIN_TOKEN =
   "eyJzdWIiOiIxIiwidXNlcm5hbWUiOiJhZG1pbiIsInJvbGUiOiJBZG1pbmlzdHJhdGl2byIsInR5cGUiOiJhY2Nlc3MiLCJleHAiOjk5OTk5OTk5OTl9." +
   "SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c";
 
-// Payload: {"sub":"2","username":"coord","role":"Coordinacion","type":"access","exp":9999999999}
-const COORD_TOKEN =
-  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9." +
-  "eyJzdWIiOiIyIiwidXNlcm5hbWUiOiJjb29yZCIsInJvbGUiOiJDb29yZGluYWNpb24iLCJ0eXBlIjoiYWNjZXNzIiwiZXhwIjo5OTk5OTk5OTk5fQ." +
-  "SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c";
 
 // ── Render helper ────────────────────────────────────────────────────────────
 
@@ -172,11 +167,6 @@ describe("EptPage", () => {
     ).toBeInTheDocument();
   });
 
-  it("NO muestra 'Nueva EPT' para Coordinacion (RBAC EPT más estricto)", async () => {
-    renderPage(COORD_TOKEN);
-    await screen.findByText("Seguimiento EPT");
-    expect(screen.queryByTestId("btn-nueva-ept")).not.toBeInTheDocument();
-  });
 
   // ── (a) Alta paciente-driven ───────────────────────────────────────────────
 
@@ -470,15 +460,6 @@ describe("EptPage", () => {
     await waitFor(() => expect(screen.queryByText("Caso N° 55")).not.toBeInTheDocument());
   });
 
-  it("Coordinacion NO ve el botón Eliminar", async () => {
-    server.use(
-      http.get(`${BASE}/api/v1/casos-ept/:casoId`, () => HttpResponse.json(MOCK_CASO))
-    );
-    renderPage(COORD_TOKEN, "/ept?caso=55");
-
-    await screen.findByText("Caso N° 55", {}, { timeout: 8000 });
-    expect(screen.queryByTestId("btn-eliminar-caso")).not.toBeInTheDocument();
-  });
 
   // ── QA UTalca 22-10 QA-003: factores de riesgo del área ────────────────────
 
