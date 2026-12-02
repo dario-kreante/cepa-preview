@@ -250,3 +250,27 @@ function descargar(blob: Blob, nombre: string): void {
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), REVOCAR_URL_MS);
 }
+
+// ── WA-01: biblioteca clínica del paciente (en vivo desde SALUTEM, por carpeta) ──
+
+export type BibliotecaClinicaRead = components["schemas"]["BibliotecaClinicaRead"];
+
+/** GET /api/v1/pacientes/{paciente_id}/biblioteca-clinica */
+export async function bibliotecaClinica(pacienteId: number): Promise<BibliotecaClinicaRead> {
+  const { data, error } = await api.GET("/api/v1/pacientes/{paciente_id}/biblioteca-clinica", {
+    params: { path: { paciente_id: pacienteId } },
+  });
+  if (error || !data) throw new Error("No se pudo cargar la biblioteca de SALUTEM");
+  return data;
+}
+
+export function abrirArchivoDeBiblioteca(pacienteId: number, archivoId: number, nombre: string) {
+  return abrirArchivo(
+    () =>
+      api.GET("/api/v1/pacientes/{paciente_id}/biblioteca-clinica/{archivo_id}/contenido", {
+        params: { path: { paciente_id: pacienteId, archivo_id: archivoId } },
+        parseAs: "blob",
+      }),
+    nombre,
+  );
+}

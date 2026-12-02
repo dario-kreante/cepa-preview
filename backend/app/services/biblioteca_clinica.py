@@ -83,9 +83,10 @@ def biblioteca_de_paciente(db: Session, paciente_id: int, cliente: SalutemClient
 def contenido_de_archivo(
     db: Session, paciente_id: int, archivo_id: int, cliente: SalutemClientProtocol
 ) -> ContenidoArchivo | None:
-    """El archivo, pedido a SALUTEM con la persona del paciente (SALUTEM valida que sea suyo)."""
+    """El archivo, solo si está en la biblioteca (o en la carpeta configurada) de una persona
+    del paciente: se lista primero y se descarga con la persona dueña. None si no es suyo."""
+    dir_id = get_settings().salutem_directorio_biblioteca_id
     for persona in sorted(personas_de_paciente(db, paciente_id)):
-        contenido = cliente.obtener_archivo(persona, archivo_id)
-        if contenido is not None:
-            return contenido
+        if any(a.archivo_id == archivo_id for a in cliente.listar_archivos(persona, dir_id)):
+            return cliente.obtener_archivo(persona, archivo_id)
     return None

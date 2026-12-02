@@ -349,3 +349,31 @@ describe("PatientSheet — varios folios (Q-018)", () => {
     await waitFor(() => expect(nuevoFolio).toMatchObject({ folio: "F-2026-0060", tipo_derivacion: "DIEP" }));
   });
 });
+
+describe("PatientSheet — biblioteca clínica (WA-01)", () => {
+  it("lista la biblioteca clínica por carpeta, con la clínica primero y abierta", async () => {
+    montar(INGRESO);
+    server.use(
+      http.get(`${BASE}/api/v1/pacientes/:id/biblioteca-clinica`, () =>
+        HttpResponse.json({
+          directorio_configurado: null,
+          error: null,
+          carpetas: [
+            { directorio_id: 3, directorio_nombre: "Biblioteca Clínica", es_biblioteca: true,
+              archivos: [{ archivo_id: 11, nombre: "informe.pdf", tipo: "documento", fecha_creacion: "2026-11-21T10:00:00" }] },
+            { directorio_id: 1, directorio_nombre: "Licencias", es_biblioteca: false,
+              archivos: [{ archivo_id: 12, nombre: "licencia.pdf", tipo: "documento", fecha_creacion: null }] },
+          ],
+        }),
+      ),
+    );
+    renderSheet("Administrativo");
+    await userEvent.click(await screen.findByRole("tab", { name: "Biblioteca clínica" }));
+    const clinica = await screen.findByTestId("carpeta-3");
+    expect(clinica).toHaveAttribute("open");
+    expect(clinica).toHaveTextContent("informe.pdf");
+    expect(clinica).toHaveTextContent("21-11-2026 10:00");
+    expect(screen.getByTestId("carpeta-1")).not.toHaveAttribute("open");
+    expect(screen.getByRole("button", { name: "Abrir informe.pdf" })).toBeInTheDocument();
+  });
+});
