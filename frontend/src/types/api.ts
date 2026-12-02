@@ -753,6 +753,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/registro-farmacologico/{ingreso_id}/esquema/{indicacion_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Editar Indicacion Endpoint */
+        patch: operations["editar_indicacion_endpoint_api_v1_registro_farmacologico__ingreso_id__esquema__indicacion_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/registro-farmacologico/{ingreso_id}/esquema/{indicacion_id}/anular": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Anular Indicacion Endpoint */
+        post: operations["anular_indicacion_endpoint_api_v1_registro_farmacologico__ingreso_id__esquema__indicacion_id__anular_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/registro-farmacologico/{ingreso_id}/seguimiento/{seguimiento_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Editar Seguimiento Endpoint */
+        patch: operations["editar_seguimiento_endpoint_api_v1_registro_farmacologico__ingreso_id__seguimiento__seguimiento_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/registro-farmacologico/{ingreso_id}/seguimiento/{seguimiento_id}/anular": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Anular Seguimiento Endpoint */
+        post: operations["anular_seguimiento_endpoint_api_v1_registro_farmacologico__ingreso_id__seguimiento__seguimiento_id__anular_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/casos-ept": {
         parameters: {
             query?: never;
@@ -1887,6 +1955,31 @@ export interface paths {
         get: operations["get_farmacos_convenio_excel_api_v1_reportes_farmacos_convenio_excel_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reportes/farmacos-convenio/retiros": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar Retiros
+         * @description Meses con planilla de retiros cargada.
+         */
+        get: operations["listar_retiros_api_v1_reportes_farmacos_convenio_retiros_get"];
+        put?: never;
+        /**
+         * Cargar Retiros
+         * @description Sube la planilla de Externalizado del mes (xlsx o csv con RUT, paciente, medicamento,
+         *     cantidad y fecha de retiro). Reemplaza la del mismo mes.
+         */
+        post: operations["cargar_retiros_api_v1_reportes_farmacos_convenio_retiros_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3113,6 +3206,11 @@ export interface components {
              */
             RelayState: string;
         };
+        /** Body_cargar_retiros_api_v1_reportes_farmacos_convenio_retiros_post */
+        Body_cargar_retiros_api_v1_reportes_farmacos_convenio_retiros_post: {
+            /** File */
+            file: string;
+        };
         /** Body_importar_api_v1_odas_importar_post */
         Body_importar_api_v1_odas_importar_post: {
             /** File */
@@ -4178,10 +4276,30 @@ export interface components {
             /** Vigente */
             vigente: boolean;
             /**
+             * Anulada
+             * @default false
+             */
+            anulada: boolean;
+            /**
              * Created At
              * Format: date-time
              */
             created_at: string;
+        };
+        /**
+         * EsquemaIndicacionUpdate
+         * @description Q-020: corrección de una indicación (solo los campos enviados).
+         */
+        EsquemaIndicacionUpdate: {
+            /** Medicamento */
+            medicamento?: string | null;
+            /** Dosis */
+            dosis?: string | null;
+            frecuencia?: components["schemas"]["FrecuenciaFarmaco"] | null;
+            /** Extra Sistema */
+            extra_sistema?: boolean | null;
+            /** Vigente */
+            vigente?: boolean | null;
         };
         /**
          * EstadoAlerta
@@ -4381,6 +4499,10 @@ export interface components {
             detalle: string;
             /** Coincidencias */
             coincidencias: string[];
+            /** Retiro */
+            retiro?: ("Retirado" | "No retirado" | "Retiro parcial") | null;
+            /** Retiro Detalle */
+            retiro_detalle?: string | null;
         };
         /**
          * FarmacoSugeridoRead
@@ -6548,6 +6670,32 @@ export interface components {
             };
         };
         /**
+         * RetirosCargaResumen
+         * @description Respuesta de la carga de la planilla mensual de retiros (QA-013).
+         */
+        RetirosCargaResumen: {
+            /** Mes */
+            mes: string;
+            /** Archivo */
+            archivo: string;
+            /** Filas Guardadas */
+            filas_guardadas: number;
+            /** Errores */
+            errores: string[];
+        };
+        /** RetirosMes */
+        RetirosMes: {
+            /** Mes */
+            mes: string;
+            /** Filas */
+            filas: number;
+            /**
+             * Cargado En
+             * Format: date-time
+             */
+            cargado_en: string;
+        };
+        /**
          * SeccionCierreRead
          * @description §7.5.4 Cierre del caso.
          *
@@ -6671,6 +6819,11 @@ export interface components {
             /** Observaciones */
             observaciones: string | null;
             /**
+             * Anulado
+             * @default false
+             */
+            anulado: boolean;
+            /**
              * Created At
              * Format: date-time
              */
@@ -6680,6 +6833,22 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /**
+         * SeguimTratamientoUpdate
+         * @description Q-021: corrección de un seguimiento (solo los campos enviados).
+         */
+        SeguimTratamientoUpdate: {
+            /** Disminucion Farmacos */
+            disminucion_farmacos?: boolean | null;
+            /** Plan Disminucion */
+            plan_disminucion?: string | null;
+            /** Cambio Esquema */
+            cambio_esquema?: boolean | null;
+            /** Detalle Cambio */
+            detalle_cambio?: string | null;
+            /** Observaciones */
+            observaciones?: string | null;
         };
         /** SeguimientoRead */
         SeguimientoRead: {
@@ -8709,6 +8878,142 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeguimTratamientoRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    editar_indicacion_endpoint_api_v1_registro_farmacologico__ingreso_id__esquema__indicacion_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ingreso_id: number;
+                indicacion_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EsquemaIndicacionUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EsquemaIndicacionRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    anular_indicacion_endpoint_api_v1_registro_farmacologico__ingreso_id__esquema__indicacion_id__anular_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ingreso_id: number;
+                indicacion_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EsquemaIndicacionRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    editar_seguimiento_endpoint_api_v1_registro_farmacologico__ingreso_id__seguimiento__seguimiento_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ingreso_id: number;
+                seguimiento_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SeguimTratamientoUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeguimTratamientoRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    anular_seguimiento_endpoint_api_v1_registro_farmacologico__ingreso_id__seguimiento__seguimiento_id__anular_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ingreso_id: number;
+                seguimiento_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -11144,6 +11449,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listar_retiros_api_v1_reportes_farmacos_convenio_retiros_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RetirosMes"][];
+                };
+            };
+        };
+    };
+    cargar_retiros_api_v1_reportes_farmacos_convenio_retiros_post: {
+        parameters: {
+            query: {
+                /** @description Mes de la planilla, AAAA-MM */
+                mes: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_cargar_retiros_api_v1_reportes_farmacos_convenio_retiros_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RetirosCargaResumen"];
                 };
             };
             /** @description Validation Error */

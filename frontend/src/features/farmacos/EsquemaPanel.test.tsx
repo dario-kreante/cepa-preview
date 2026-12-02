@@ -60,6 +60,7 @@ const MOCK_INDICACIONES: EsquemaIndicacionRead[] = [
     frecuencia: "c/24h",
     extra_sistema: false,
     vigente: true,
+    anulada: false,
     created_at: "2026-06-01T00:00:00Z",
   },
   {
@@ -70,6 +71,7 @@ const MOCK_INDICACIONES: EsquemaIndicacionRead[] = [
     frecuencia: "c/12h",
     extra_sistema: true,
     vigente: true,
+    anulada: false,
     created_at: "2026-06-02T00:00:00Z",
   },
 ];
@@ -82,6 +84,7 @@ const MOCK_INDICACION_3: EsquemaIndicacionRead = {
   frecuencia: "c/8h",
   extra_sistema: false,
   vigente: true,
+  anulada: false,
   created_at: "2026-06-03T00:00:00Z",
 };
 
@@ -320,5 +323,54 @@ describe("EsquemaPanel", () => {
     expect(
       screen.queryByRole("button", { name: /Agregar indicación/i }),
     ).not.toBeInTheDocument();
+  });
+
+  it("corrige y anula una indicación (Q-020)", async () => {
+    let editado: unknown = null;
+    let anulada = 0;
+    server.use(
+      http.get(`${BASE}/api/v1/registro-farmacologico/:id/esquema`, () =>
+        HttpResponse.json([
+          { id: 1, registro_id: 1, medicamento: "Sertralina", dosis: "50 mg", frecuencia: "c/24h",
+            extra_sistema: false, vigente: true, anulada: false, created_at: "2026-01-01T00:00:00Z" },
+          { id: 2, registro_id: 1, medicamento: "Quetiapina", dosis: "25 mg", frecuencia: "c/12h",
+            extra_sistema: false, vigente: false, anulada: true, created_at: "2026-01-02T00:00:00Z" },
+        ]),
+      ),
+      http.patch(`${BASE}/api/v1/registro-farmacologico/:id/esquema/:ind`, async ({ request }) => {
+        editado = await request.json();
+        return HttpResponse.json({});
+      }),
+      http.post(`${BASE}/api/v1/registro-farmacologico/:id/esquema/:ind/anular`, ({ params }) => {
+        anulada = Number(params.ind);
+        return HttpResponse.json({});
+      }),
+    );
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    tokenStore.setAccess(WRITER_TOKEN);
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter>
+          <AuthProvider>
+            <EsquemaPanel ingresoId={10} registro={MOCK_REGISTRO} canWrite />
+          </AuthProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await screen.findByText("Sertralina");
+    // La anulada se ve marcada y sin acciones.
+    expect(screen.getByTestId("indicacion-2")).toHaveTextContent("Anulada");
+    expect(screen.queryByLabelText("Editar Quetiapina")).toBeNull();
+
+    await userEvent.click(screen.getByLabelText("Editar Sertralina"));
+    const dosis = await screen.findByDisplayValue("50 mg");
+    await userEvent.clear(dosis);
+    await userEvent.type(dosis, "100 mg");
+    await userEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+    await waitFor(() => expect(editado).toMatchObject({ medicamento: "Sertralina", dosis: "100 mg" }));
+
+    await userEvent.click(screen.getByLabelText("Anular Sertralina"));
+    await waitFor(() => expect(anulada).toBe(1));
   });
 });

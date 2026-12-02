@@ -54,3 +54,30 @@ export function useReporteExternalizado() {
 export function useDescargarExternalizadoExcel() {
   return useMutation({ mutationFn: (f: FiltroExternalizado) => descargarExternalizadoExcel(f) });
 }
+
+// ── QA-013: planilla mensual de retiros ──────────────────────────────────────
+
+export type RetirosCargaResumen = components["schemas"]["RetirosCargaResumen"];
+export type EstadoRetiro = NonNullable<FarmacoConvenioItem["retiro"]>;
+
+/** POST /api/v1/reportes/farmacos-convenio/retiros?mes=AAAA-MM (multipart): reemplaza el mes. */
+export async function cargarPlanillaRetiros(file: File, mes: string): Promise<RetirosCargaResumen> {
+  const fd = new FormData();
+  fd.append("file", file);
+  const { data, error } = await api.POST("/api/v1/reportes/farmacos-convenio/retiros", {
+    params: { query: { mes } },
+    body: fd as never,
+    bodySerializer: (b) => b as unknown as FormData,
+  });
+  if (error || !data) {
+    const detail = (error as { detail?: unknown } | undefined)?.detail;
+    throw new Error(typeof detail === "string" ? detail : "No se pudo cargar la planilla.");
+  }
+  return data;
+}
+
+export function useCargarPlanillaRetiros() {
+  return useMutation({
+    mutationFn: ({ file, mes }: { file: File; mes: string }) => cargarPlanillaRetiros(file, mes),
+  });
+}

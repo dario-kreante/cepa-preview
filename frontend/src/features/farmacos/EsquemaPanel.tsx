@@ -10,13 +10,14 @@
  *   - there is no registro (cannot add indicaciones without a registro)
  *   - the user is not a writer (!canWrite)
  */
-import { useState } from "react";
-import { Plus, Pill } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Ban, Pencil, Plus, Pill } from "lucide-react";
+import { toast } from "sonner";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { fmtDate } from "@/lib/utils";
-import { useIndicaciones } from "./hooks";
+import { useAnularIndicacion, useIndicaciones } from "./hooks";
 import { AgregarIndicacionDialog } from "./AgregarIndicacionDialog";
 import { FRECUENCIA_LABELS } from "./indicacionSchema";
 import type { EsquemaIndicacionRead, FrecuenciaFarmaco, RegistroFarmacologicoRead } from "./api";
@@ -29,12 +30,22 @@ function Th({ children }: { children: React.ReactNode }) {
   );
 }
 
-function IndicacionRow({ ind }: { ind: EsquemaIndicacionRead }) {
+function IndicacionRow({
+  ind,
+  acciones,
+}: {
+  ind: EsquemaIndicacionRead;
+  /** Q-020: editar / anular (solo escritores, solo indicaciones no anuladas). */
+  acciones?: React.ReactNode;
+}) {
   const frecuenciaLabel =
     FRECUENCIA_LABELS[ind.frecuencia as FrecuenciaFarmaco] ?? ind.frecuencia;
 
   return (
-    <tr className="border-b hover:bg-muted/40 transition-colors">
+    <tr
+      className={`border-b hover:bg-muted/40 transition-colors ${ind.anulada ? "opacity-60 line-through" : ""}`}
+      data-testid={`indicacion-${ind.id}`}
+    >
       {/* Medicamento */}
       <td className="px-4 py-3">
         <div className="flex items-center gap-2">
@@ -58,13 +69,16 @@ function IndicacionRow({ ind }: { ind: EsquemaIndicacionRead }) {
           {ind.extra_sistema && (
             <Badge variant="warning">Extra sistema</Badge>
           )}
-          {ind.vigente ? (
+          {ind.anulada ? (
+            <Badge variant="destructive">Anulada</Badge>
+          ) : ind.vigente ? (
             <Badge variant="success">Vigente</Badge>
           ) : (
             <Badge variant="neutral">Inactiva</Badge>
           )}
         </div>
       </td>
+      <td className="px-4 py-3 text-right whitespace-nowrap no-underline">{acciones}</td>
     </tr>
   );
 }
@@ -79,6 +93,31 @@ interface Props {
 export function EsquemaPanel({ ingresoId, registro, canWrite }: Props) {
   const { data: indicaciones = [], isLoading, isError } = useIndicaciones(ingresoId);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [editando, setEditando] = useState<EsquemaIndicacionRead | null>(null);
+  const anular = useAnularIndicacion(ingresoId);
+  // Memorizado: el diálogo reinicia el formulario cuando cambian los valores iniciales.
+  const valoresEdicion = useMemo(
+    () =>
+      editando
+        ? {
+            medicamento: editando.medicamento,
+            dosis: editando.dosis,
+            frecuencia: editando.frecuencia as FrecuenciaFarmaco,
+            extra_sistema: editando.extra_sistema,
+          }
+        : undefined,
+    [editando],
+  );
+
+  async function anularIndicacion(ind: EsquemaIndicacionRead) {
+    if (!window.confirm(`¿Anular la indicación «${ind.medicamento}»? Queda registrada como anulada.`)) return;
+    try {
+      await anular.mutateAsync(ind.id);
+      toast.success("Indicación anulada");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "No se pudo anular la indicación");
+    }
+  }
 
   const canAdd = canWrite && registro != null;
 
@@ -135,11 +174,39 @@ export function EsquemaPanel({ ingresoId, registro, canWrite }: Props) {
                   <Th>Frecuencia</Th>
                   <Th>Desde</Th>
                   <Th>Estado</Th>
+                  <Th>{""}</Th>
                 </tr>
               </thead>
               <tbody>
                 {indicaciones.map((ind) => (
-                  <IndicacionRow key={ind.id} ind={ind} />
+                  <IndicacionRow
+                    key={ind.id}
+                    ind={ind}
+                    acciones={
+                      canWrite && !ind.anulada ? (
+                        <>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 px-2 text-[11.5px]"
+                            onClick={() => setEditando(ind)}
+                            aria-label={`Editar ${ind.medicamento}`}
+                          >
+                            <Pencil className="size-3" /> Editar
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 px-2 text-[11.5px] text-destructive"
+                            onClick={() => void anularIndicacion(ind)}
+                            aria-label={`Anular ${ind.medicamento}`}
+                          >
+                            <Ban className="size-3" /> Anular
+                          </Button>
+                        </>
+                      ) : null
+                    }
+                  />
                 ))}
               </tbody>
             </table>
@@ -153,6 +220,15 @@ export function EsquemaPanel({ ingresoId, registro, canWrite }: Props) {
           ingresoId={ingresoId}
           open={dialogOpen}
           onOpenChange={setDialogOpen}
+        />
+      )}
+      {canWrite && editando && (
+        <AgregarIndicacionDialog
+          ingresoId={ingresoId}
+          open={editando != null}
+          onOpenChange={(abierto) => !abierto && setEditando(null)}
+          indicacionId={editando.id}
+          valoresIniciales={valoresEdicion}
         />
       )}
     </div>

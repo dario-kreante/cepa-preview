@@ -196,3 +196,50 @@ export async function listarFarmacosSugeridos(
   if (error) throw new Error("No se pudieron cargar los fármacos de SALUTEM");
   return data ?? [];
 }
+
+// ── Q-020 / Q-021 (QA 25-11): corregir o anular ─────────────────────────────
+
+export type EsquemaIndicacionUpdate = components["schemas"]["EsquemaIndicacionUpdate"];
+export type SeguimTratamientoUpdate = components["schemas"]["SeguimTratamientoUpdate"];
+
+export async function editarIndicacion(
+  ingresoId: number,
+  indicacionId: number,
+  body: EsquemaIndicacionUpdate,
+): Promise<EsquemaIndicacionRead> {
+  const { data, error } = await api.PATCH(
+    "/api/v1/registro-farmacologico/{ingreso_id}/esquema/{indicacion_id}",
+    { params: { path: { ingreso_id: ingresoId, indicacion_id: indicacionId } }, body },
+  );
+  if (error || !data) throw new Error("No se pudo editar la indicación");
+  return data;
+}
+
+export async function anularIndicacion(ingresoId: number, indicacionId: number): Promise<void> {
+  const { error } = await api.POST(
+    "/api/v1/registro-farmacologico/{ingreso_id}/esquema/{indicacion_id}/anular",
+    { params: { path: { ingreso_id: ingresoId, indicacion_id: indicacionId } } },
+  );
+  if (error) throw new Error("No se pudo anular la indicación");
+}
+
+export async function editarSeguimiento(
+  ingresoId: number,
+  seguimientoId: number,
+  body: SeguimTratamientoUpdate,
+): Promise<SeguimTratamientoRead> {
+  const { data, error } = await api.PATCH(
+    "/api/v1/registro-farmacologico/{ingreso_id}/seguimiento/{seguimiento_id}",
+    { params: { path: { ingreso_id: ingresoId, seguimiento_id: seguimientoId } }, body },
+  );
+  if (error || !data) throw new Error("No se pudo editar el seguimiento");
+  return data;
+}
+
+export async function anularSeguimiento(ingresoId: number, seguimientoId: number): Promise<void> {
+  const { error } = await api.POST(
+    "/api/v1/registro-farmacologico/{ingreso_id}/seguimiento/{seguimiento_id}/anular",
+    { params: { path: { ingreso_id: ingresoId, seguimiento_id: seguimientoId } } },
+  );
+  if (error) throw new Error("No se pudo anular el seguimiento");
+}

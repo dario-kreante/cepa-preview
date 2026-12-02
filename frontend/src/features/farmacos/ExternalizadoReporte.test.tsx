@@ -40,7 +40,7 @@ const ITEM = {
   coincidencias: ["MELATONINA 3MG.30CAP.", "MELATONINA 3 MG 60 CAPS"],
 };
 
-function respuesta(items = [ITEM]) {
+function respuesta(items: Record<string, unknown>[] = [ITEM]) {
   return {
     fecha_desde: "2031-05-01",
     fecha_hasta: "2031-05-31",
@@ -150,5 +150,40 @@ describe("FarmacosPage — vista del reporte Externalizado", () => {
     envolver(<FarmacosPage />, AUDITOR_TOKEN);
     expect(screen.queryByTestId("vista-farmacos-externalizado")).toBeNull();
     expect(screen.getByLabelText("Buscar pacientes")).toBeTruthy();
+  });
+
+  it("carga la planilla del mes y muestra el estado de retiro de cada fármaco (QA-013)", async () => {
+    let mesPedido = "";
+    let conArchivo = false;
+    server.use(
+      http.post(`${URL_REPORTE}/retiros`, async ({ request }) => {
+        mesPedido = new URL(request.url).searchParams.get("mes") ?? "";
+        conArchivo = request.method === "POST";
+        return HttpResponse.json({ mes: mesPedido, archivo: "ext.xlsx", filas_guardadas: 3, errores: [] });
+      }),
+      http.get(URL_REPORTE, () =>
+        HttpResponse.json(
+          respuesta([
+            { ...ITEM, retiro: "Retirado", retiro_detalle: "03-05-2031" },
+            { ...ITEM, registro_id: 2, farmaco: "Quetiapina", retiro: "Retiro parcial", retiro_detalle: null },
+            { ...ITEM, registro_id: 3, farmaco: "Clonazepam", retiro: null, retiro_detalle: null },
+          ]),
+        ),
+      ),
+    );
+    envolver(<ExternalizadoReporte />);
+    fireEvent.change(screen.getByLabelText("Mes de la planilla"), { target: { value: "2031-05" } });
+    fireEvent.change(screen.getByLabelText("Planilla Externalizado (.xlsx o .csv)"), {
+      target: { files: [new File(["x"], "ext.xlsx")] },
+    });
+    fireEvent.click(screen.getByTestId("btn-cargar-retiros"));
+    await waitFor(() => expect(mesPedido).toBe("2031-05"));
+    expect(conArchivo).toBe(true);
+
+    elegirPeriodo();
+    fireEvent.click(screen.getByTestId("btn-generar-externalizado"));
+    await waitFor(() => expect(screen.getAllByTestId("celda-retiro")).toHaveLength(3));
+    const celdas = screen.getAllByTestId("celda-retiro").map((c) => c.textContent);
+    expect(celdas).toEqual(["Retirado03-05-2031", "Retiro parcial", "Sin planilla"]);
   });
 });
