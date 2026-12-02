@@ -282,12 +282,15 @@ describe("ContactosEptPanel", () => {
 
   it("agrega contacto válido → POST fires con {correo} y aparece en la lista", async () => {
     let capturedBody: unknown;
+    const guardados: (typeof MOCK_CONTACTO)[] = [];
 
     server.use(
+      http.get(`${BASE}/api/v1/casos-ept/:casoId/contactos`, () => HttpResponse.json(guardados)),
       http.post(
         `${BASE}/api/v1/casos-ept/:casoId/contactos`,
         async ({ request }) => {
           capturedBody = await request.json();
+          guardados.push(MOCK_CONTACTO);
           return HttpResponse.json(MOCK_CONTACTO, { status: 201 });
         }
       )
@@ -352,5 +355,43 @@ describe("ContactosEptPanel", () => {
     expect(
       screen.queryByTestId("btn-agregar-contacto")
     ).not.toBeInTheDocument();
+  });
+
+  it("muestra los contactos guardados al abrir, edita uno y quita otro (Q-023b)", async () => {
+    let lista = [
+      { ...MOCK_CONTACTO, id: 1, correo: "uno@empresa.cl" },
+      { ...MOCK_CONTACTO, id: 2, correo: "dos@empresa.cl" },
+      { ...MOCK_CONTACTO, id: 3, correo: "tres@empresa.cl" },
+      { ...MOCK_CONTACTO, id: 4, correo: "cuatro@empresa.cl" },
+    ];
+    let editado: unknown;
+    server.use(
+      http.get(`${BASE}/api/v1/casos-ept/:casoId/contactos`, () => HttpResponse.json(lista)),
+      http.put(`${BASE}/api/v1/casos-ept/:casoId/contactos/:id`, async ({ request, params }) => {
+        editado = await request.json();
+        lista = lista.map((c) => (String(c.id) === params.id ? { ...c, correo: (editado as { correo: string }).correo } : c));
+        return HttpResponse.json(lista.find((c) => String(c.id) === params.id));
+      }),
+      http.delete(`${BASE}/api/v1/casos-ept/:casoId/contactos/:id`, ({ params }) => {
+        lista = lista.filter((c) => String(c.id) !== params.id);
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    renderContactos(true, ADMIN_TOKEN);
+
+    expect(await screen.findByText("cuatro@empresa.cl")).toBeInTheDocument();
+    expect(screen.getAllByTestId("contacto-item")).toHaveLength(4);
+
+    await userEvent.click(screen.getByLabelText("Editar dos@empresa.cl"));
+    const input = screen.getByTestId("input-editar-contacto");
+    await userEvent.clear(input);
+    await userEvent.type(input, "nuevo@empresa.cl{Enter}");
+    await waitFor(() => expect(screen.getByText("nuevo@empresa.cl")).toBeInTheDocument());
+    expect(editado).toEqual({ correo: "nuevo@empresa.cl" });
+
+    await userEvent.click(screen.getByLabelText("Quitar uno@empresa.cl"));
+    await waitFor(() => expect(screen.queryByText("uno@empresa.cl")).not.toBeInTheDocument());
+    expect(screen.getAllByTestId("contacto-item")).toHaveLength(3);
   });
 });

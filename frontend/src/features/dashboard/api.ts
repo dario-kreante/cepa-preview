@@ -45,3 +45,24 @@ export async function obtenerIngresosActivos(): Promise<number> {
   if (error || !data) throw new Error("No se pudo cargar el conteo de ingresos activos");
   return data.total;
 }
+
+export type DetalleIndicador = components["schemas"]["DetalleIndicador"];
+export type IndicadorDashboard = components["schemas"]["Indicador"];
+
+/** GET /api/v1/dashboard/operativo/detalle — pacientes que componen una tarjeta (Q-016 / Q-017). */
+export async function obtenerDetalleIndicador(
+  indicador: IndicadorDashboard,
+  periodo: { fecha_desde?: string; fecha_hasta?: string } = {},
+): Promise<DetalleIndicador> {
+  const { data, error } = await api.GET("/api/v1/dashboard/operativo/detalle", {
+    params: {
+      query: {
+        indicador,
+        fecha_desde: periodo.fecha_desde || undefined,
+        fecha_hasta: periodo.fecha_hasta || undefined,
+      },
+    },
+  });
+  if (error || !data) throw new Error("No se pudo cargar el detalle");
+  return data;
+}

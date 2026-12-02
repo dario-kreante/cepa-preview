@@ -45,15 +45,33 @@ def test_rut_invalido_retorna_422(as_admin, ingreso_fixture):
     assert "rut" in r.text.lower()
 
 
-# TC-030-03: tercer contacto rechazado
-def test_tercer_contacto_rechazado(as_admin, db_session, ingreso_fixture):
+# Q-023b (QA 25-11): más de 3 contactos, se listan, se editan y se eliminan.
+def test_contactos_sin_tope_de_tres_se_listan_editan_y_eliminan(as_admin, db_session, ingreso_fixture):
     r = as_admin.post("/api/v1/casos-ept", json=_payload(ingreso_fixture.id))
     caso_id = r.json()["id"]
-    as_admin.post(f"/api/v1/casos-ept/{caso_id}/contactos", json={"correo": "a@b.cl"})
-    as_admin.post(f"/api/v1/casos-ept/{caso_id}/contactos", json={"correo": "c@d.cl"})
-    r3 = as_admin.post(f"/api/v1/casos-ept/{caso_id}/contactos", json={"correo": "e@f.cl"})
-    assert r3.status_code == 400
-    assert "máximo" in r3.text.lower() or "max" in r3.text.lower()
+    base = f"/api/v1/casos-ept/{caso_id}/contactos"
+    ids = []
+    for correo in ("a@b.cl", "c@d.cl", "e@f.cl", "g@h.cl"):
+        r = as_admin.post(base, json={"correo": correo})
+        assert r.status_code == 201, r.text
+        ids.append(r.json()["id"])
+
+    assert [c["correo"] for c in as_admin.get(base).json()] == ["a@b.cl", "c@d.cl", "e@f.cl", "g@h.cl"]
+
+    r = as_admin.put(f"{base}/{ids[1]}", json={"correo": "nuevo@d.cl"})
+    assert r.status_code == 200 and r.json()["correo"] == "nuevo@d.cl"
+    assert as_admin.put(f"{base}/{ids[1]}", json={"correo": "no-es-correo"}).status_code == 422
+
+    assert as_admin.delete(f"{base}/{ids[0]}").status_code == 204
+    assert [c["correo"] for c in as_admin.get(base).json()] == ["nuevo@d.cl", "e@f.cl", "g@h.cl"]
+    assert as_admin.delete(f"{base}/{ids[0]}").status_code == 404
+
+
+def test_contacto_de_otro_caso_da_404(as_admin, ingreso_fixture):
+    caso_id = as_admin.post("/api/v1/casos-ept", json=_payload(ingreso_fixture.id)).json()["id"]
+    cid = as_admin.post(f"/api/v1/casos-ept/{caso_id}/contactos", json={"correo": "a@b.cl"}).json()["id"]
+    r = as_admin.put(f"/api/v1/casos-ept/{caso_id + 999}/contactos/{cid}", json={"correo": "x@y.cl"})
+    assert r.status_code == 404
 
 
 # TC-030-04: corresponde_ept=False — caso creado con estado no_corresponde

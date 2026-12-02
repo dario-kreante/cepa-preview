@@ -14,8 +14,9 @@ import {
   useLicenciasPorFolio,
   useActualizarISL,
   useGenerarAlertas,
+  useLicenciasFiltradas,
 } from "./hooks";
-import type { LicenciaReadSlim } from "./api";
+import type { FiltrosLicencias, LicenciaReadSlim } from "./api";
 import { AltaLicenciaDialog } from "./AltaLicenciaDialog";
 import { AnularLicenciaDialog } from "./AnularLicenciaDialog";
 import { IslLicenciaDialog } from "./IslLicenciaDialog";
@@ -82,6 +83,12 @@ const TIPO_REPOSO_LABELS: Record<string, string> = {
  */
 function seleccionableIsl(slim: LicenciaReadSlim): boolean {
   return !slim.anulada && slim.envio_isl !== "enviado";
+}
+
+/** "2026-10-12" → "12-10-2026". */
+function fechaCorta(iso: string): string {
+  const [a, m, d] = iso.split("-");
+  return `${d}-${m}-${a}`;
 }
 
 const ISL_LABELS: Record<string, string> = {
@@ -376,6 +383,19 @@ export function LicenciasPage() {
     setIslTarget(row);
   }
 
+  // Q-019: con algún filtro y sin paciente elegido se listan las licencias de todos.
+  const hayFiltro = tipoFilter !== "Todos" || reposoFilter !== "Todos" || islFilter !== "Todos";
+  const listadoGlobal = hayFiltro && !q && !paciente;
+  const filtrosGlobales: FiltrosLicencias = {
+    tipo_lm: tipoFilter !== "Todos" ? tipoFilter : undefined,
+    tipo_reposo: reposoFilter !== "Todos" ? (reposoFilter as FiltrosLicencias["tipo_reposo"]) : undefined,
+    envio_isl: islFilter !== "Todos" ? (islFilter as FiltrosLicencias["envio_isl"]) : undefined,
+  };
+  const { data: global, isFetching: cargandoGlobal, isError: errorGlobal } = useLicenciasFiltradas(
+    filtrosGlobales,
+    listadoGlobal,
+  );
+
   const hasSearched = folio.length > 0;
   const sinIngreso = paciente !== null && !vistaCargando && vista !== undefined && !folio;
 
@@ -467,6 +487,7 @@ export function LicenciasPage() {
         <div className="relative">
           <select
             value={tipoFilter}
+            aria-label="Filtrar por tipo de licencia"
             onChange={(e) => setTipoFilter(e.target.value)}
             className="h-9 pl-3 pr-8 text-[12.5px] border rounded-md bg-card hover:bg-muted/30 cursor-pointer focus:outline-none focus:ring-2 focus:ring-ring appearance-none font-medium"
           >
@@ -482,6 +503,7 @@ export function LicenciasPage() {
         <div className="relative">
           <select
             value={reposoFilter}
+            aria-label="Filtrar por reposo"
             onChange={(e) => setReposoFilter(e.target.value)}
             className="h-9 pl-3 pr-8 text-[12.5px] border rounded-md bg-card hover:bg-muted/30 cursor-pointer focus:outline-none focus:ring-2 focus:ring-ring appearance-none font-medium"
           >
@@ -496,6 +518,7 @@ export function LicenciasPage() {
         <div className="relative">
           <select
             value={islFilter}
+            aria-label="Filtrar por estado ISL"
             onChange={(e) => setIslFilter(e.target.value)}
             className="h-9 pl-3 pr-8 text-[12.5px] border rounded-md bg-card hover:bg-muted/30 cursor-pointer focus:outline-none focus:ring-2 focus:ring-ring appearance-none font-medium"
           >
@@ -522,13 +545,82 @@ export function LicenciasPage() {
       </div>
 
       {/* States */}
-      {!q && !pacienteAlerta && !isFetching && (
+      {!q && !pacienteAlerta && !isFetching && !listadoGlobal && (
         <div className="rounded-lg border border-dashed border-border bg-muted/20 px-6 py-12 text-center">
           <Search className="mx-auto mb-3 size-8 text-muted-foreground/50" />
           <p className="text-[13.5px] text-muted-foreground">
-            Escribe un RUT, folio, nombre o ID SALUTEM para ver las licencias del paciente.
+            Escribe un RUT, folio, nombre o ID SALUTEM para ver las licencias del paciente, o elige
+            un filtro para ver las de todos los pacientes.
           </p>
         </div>
+      )}
+
+      {/* Q-019: licencias de todos los pacientes que cumplen el filtro */}
+      {listadoGlobal && (
+        <Card className="overflow-hidden p-0" data-testid="licencias-filtradas">
+          <div className="px-4 py-3 border-b flex items-center justify-between gap-2">
+            <p className="text-[13px] font-semibold">Licencias de todos los pacientes con el filtro</p>
+            <p className="text-[12px] text-muted-foreground">
+              {cargandoGlobal
+                ? "Cargando…"
+                : global
+                  ? global.total > global.items.length
+                    ? `${global.items.length} de ${global.total} (las más recientes)`
+                    : `${global.total} registro${global.total !== 1 ? "s" : ""}`
+                  : ""}
+            </p>
+          </div>
+          {errorGlobal && <p className="px-4 py-3 text-[13px] text-destructive">No se pudieron cargar las licencias.</p>}
+          {global && global.items.length === 0 && (
+            <p className="px-4 py-8 text-center text-[13px] text-muted-foreground">
+              Ninguna licencia cumple el filtro.
+            </p>
+          )}
+          {global && global.items.length > 0 && (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="bg-muted/30 border-b">
+                    <Th>Paciente</Th>
+                    <Th>RUT</Th>
+                    <Th>Folio</Th>
+                    <Th>Folio LM</Th>
+                    <Th>Tipo</Th>
+                    <Th>Reposo</Th>
+                    <Th>Inicio</Th>
+                    <Th>Fin</Th>
+                    <Th>Días</Th>
+                    <Th>ISL</Th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {global.items.map((l) => (
+                    <tr key={l.id} className="border-b hover:bg-muted/40">
+                      <td className="px-4 py-2.5 text-[13px]">
+                        <button
+                          type="button"
+                          className="font-semibold text-primary hover:underline cursor-pointer text-left"
+                          onClick={() => setPacienteAlerta({ id: l.paciente_id, nombre: l.paciente_nombre })}
+                        >
+                          {l.paciente_nombre}
+                        </button>
+                      </td>
+                      <td className="px-4 py-2.5 font-mono text-[12px]">{l.paciente_rut ?? "—"}</td>
+                      <td className="px-4 py-2.5 text-[12.5px]">{l.folio}</td>
+                      <td className="px-4 py-2.5 text-[12.5px]">{l.folio_lm ?? "—"}</td>
+                      <td className="px-4 py-2.5 text-[12.5px]">{TIPO_LM_LABELS[l.tipo_lm] ?? l.tipo_lm}</td>
+                      <td className="px-4 py-2.5 text-[12.5px]">{TIPO_REPOSO_LABELS[l.tipo_reposo] ?? l.tipo_reposo}</td>
+                      <td className="px-4 py-2.5 text-[12.5px] tabular-nums">{fechaCorta(l.fecha_inicio)}</td>
+                      <td className="px-4 py-2.5 text-[12.5px] tabular-nums">{fechaCorta(l.fecha_termino)}</td>
+                      <td className="px-4 py-2.5 text-[12.5px] tabular-nums">{l.cantidad_dias}</td>
+                      <td className="px-4 py-2.5 text-[12.5px]">{ISL_LABELS[l.envio_isl] ?? l.envio_isl}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
       )}
 
       {isFetching && (

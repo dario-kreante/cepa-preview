@@ -200,3 +200,73 @@ def test_tendencia_cubre_periodos_largos_con_tope(db_session, datos):
     r = resumen_operativo(db_session, HOY - timedelta(days=365), HOY, hoy=HOY)
     assert len(r.tendencia_semanal) == 26
     assert r.tendencia_semanal[-1].semana == date(2026, 10, 12)
+
+
+# ── Q-016 / Q-017: detalle de cada tarjeta ───────────────────────────────────
+from app.services.dashboard_detalle import Indicador, detalle_indicador  # noqa: E402
+
+
+@pytest.mark.parametrize(
+    ("indicador", "campo"),
+    [
+        (Indicador.ATENCIONES, "atenciones"),
+        (Indicador.INASISTENCIAS, "inasistencias"),
+        (Indicador.ANULACIONES, "anulaciones"),
+        (Indicador.AGENDADAS, "agendadas_periodo"),
+        (Indicador.AGENDA_PROXIMA, "agendadas_proximas"),
+        (Indicador.INGRESOS, "ingresos_periodo"),
+        (Indicador.CONTROLES, "controles_periodo"),
+        (Indicador.CASOS_ACTIVOS, "pacientes_activos"),
+        (Indicador.LICENCIAS_VIGENTES, "licencias_activas"),
+        (Indicador.LICENCIAS_SIN_ISL, "licencias_pendientes_isl"),
+        (Indicador.ODAS_VENCIDAS, "odas_vencidas"),
+        (Indicador.ODAS_POR_VENCER, "odas_por_vencer"),
+        (Indicador.SIN_FOLIO, "pacientes_pendientes_folio"),
+        (Indicador.EPT_ABIERTOS, "ept_abiertos"),
+    ],
+)
+def test_detalle_cuenta_lo_mismo_que_la_tarjeta(db_session, datos, indicador, campo):
+    resumen = resumen_operativo(db_session, hoy=HOY)
+    detalle = detalle_indicador(db_session, indicador, hoy=HOY)
+    assert len(detalle.filas) == getattr(resumen, campo)
+    assert detalle.periodo_desde == resumen.periodo_desde
+
+
+def test_detalle_atenciones_cruza_con_el_paciente_del_sige(db_session, datos):
+    pac = db_session.query(Paciente).filter_by(rut="11111111-1").one()
+    pac.salutem_persona_id = 1
+    db_session.commit()
+    d = detalle_indicador(db_session, Indicador.ATENCIONES, hoy=HOY)
+    assert {f.paciente_id for f in d.filas} == {pac.id}
+    assert d.filas[0].fecha == HOY - timedelta(days=1)  # la más reciente primero
+    assert d.filas[0].detalle == "Psicología · Ana"
+
+
+def test_detalle_respeta_el_periodo_elegido(db_session, datos):
+    d = detalle_indicador(
+        db_session, Indicador.ATENCIONES, HOY - timedelta(days=2), HOY - timedelta(days=1), hoy=HOY
+    )
+    assert len(d.filas) == 2
+    assert d.filas[0].nombre == "Persona SALUTEM 1"  # sin paciente en el SIGE
+
+
+def test_detalle_licencias_vigentes_lista_al_paciente(db_session, datos):
+    d = detalle_indicador(db_session, Indicador.LICENCIAS_VIGENTES, hoy=HOY)
+    assert [(f.nombre, f.folio) for f in d.filas] == [("Pac", "F-OP-1")]
+
+
+def test_endpoint_detalle(as_auditor, datos):
+    resp = as_auditor.get(
+        "/api/v1/dashboard/operativo/detalle",
+        params={"indicador": "odas_vencidas"},
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["titulo"] == "ODA vencidas"
+    # El endpoint usa la fecha real: las tres ODA del caso activo ya vencieron; la del cerrado no.
+    assert {f["folio"] for f in body["filas"]} == {"F-OP-1"}
+
+
+def test_endpoint_detalle_indicador_desconocido(as_auditor):
+    resp = as_auditor.get("/api/v1/dashboard/operativo/detalle", params={"indicador": "nada"})
+    assert resp.status_code == 422

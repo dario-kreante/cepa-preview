@@ -803,11 +803,33 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Listar Contactos
+         * @description Q-023b: los contactos guardados se ven al volver a abrir la EPT.
+         */
+        get: operations["listar_contactos_api_v1_casos_ept__caso_id__contactos_get"];
         put?: never;
         /** Agregar Contacto */
         post: operations["agregar_contacto_api_v1_casos_ept__caso_id__contactos_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/casos-ept/{caso_id}/contactos/{contacto_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Editar Contacto */
+        put: operations["editar_contacto_api_v1_casos_ept__caso_id__contactos__contacto_id__put"];
+        post?: never;
+        /** Eliminar Contacto */
+        delete: operations["eliminar_contacto_api_v1_casos_ept__caso_id__contactos__contacto_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1233,7 +1255,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Listar Licencias
+         * @description Q-019: licencias de todos los pacientes que cumplen los filtros, sin tener que
+         *     buscar un paciente primero. Excluye las anuladas; las más recientes primero.
+         */
+        get: operations["listar_licencias_api_v1_licencias_get"];
         put?: never;
         /** Crear */
         post: operations["crear_api_v1_licencias_post"];
@@ -1577,6 +1604,27 @@ export interface paths {
          *     30 días) y lo que hay que gestionar hoy (licencias, ODAs, alertas, borradores).
          */
         get: operations["get_dashboard_operativo_api_v1_dashboard_operativo_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dashboard/operativo/detalle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Dashboard Operativo Detalle
+         * @description Q-016 / Q-017: pacientes que componen una tarjeta del dashboard operativo, con
+         *     el mismo período y las mismas reglas que la cifra.
+         */
+        get: operations["get_dashboard_operativo_detalle_api_v1_dashboard_operativo_detalle_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3853,6 +3901,28 @@ export interface components {
             motivo: string;
         };
         /**
+         * DetalleIndicador
+         * @description Respuesta de GET /dashboard/operativo/detalle (Q-016 / Q-017).
+         */
+        DetalleIndicador: {
+            /** Indicador */
+            indicador: string;
+            /** Titulo */
+            titulo: string;
+            /**
+             * Periodo Desde
+             * Format: date
+             */
+            periodo_desde: string;
+            /**
+             * Periodo Hasta
+             * Format: date
+             */
+            periodo_hasta: string;
+            /** Filas */
+            filas: components["schemas"]["FilaDetalleIndicador"][];
+        };
+        /**
          * DiaSemana
          * @description ISO weekday: 1=lunes … 5=viernes (no se admiten 6=sáb, 7=dom — RN-4).
          * @enum {integer}
@@ -4358,6 +4428,24 @@ export interface components {
             active: boolean;
         };
         /**
+         * FilaDetalleIndicador
+         * @description Un paciente (o una cita) que compone una tarjeta del dashboard operativo.
+         */
+        FilaDetalleIndicador: {
+            /** Paciente Id */
+            paciente_id: number | null;
+            /** Nombre */
+            nombre: string;
+            /** Rut */
+            rut: string | null;
+            /** Folio */
+            folio: string | null;
+            /** Fecha */
+            fecha: string | null;
+            /** Detalle */
+            detalle: string | null;
+        };
+        /**
          * FilaReporteRead
          * @description Una fila del reporte de auditoría.
          *
@@ -4644,6 +4732,11 @@ export interface components {
              */
             errores: string[];
         };
+        /**
+         * Indicador
+         * @enum {string}
+         */
+        Indicador: "atenciones" | "inasistencias" | "anulaciones" | "agendadas" | "ingresos" | "controles" | "agenda_proxima" | "casos_activos" | "licencias_vigentes" | "licencias_sin_isl" | "odas_vencidas" | "odas_por_vencer" | "sin_folio" | "ept_abiertos";
         /**
          * IngresoCierre
          * @description Cierre/alta del caso (CEPA-014). Solo se permite estado cerrado o derivado.
@@ -4941,6 +5034,50 @@ export interface components {
             observaciones?: string | null;
         };
         /**
+         * LicenciaListadoItem
+         * @description Licencia con su paciente, para el listado filtrable sin buscar paciente (Q-019).
+         */
+        LicenciaListadoItem: {
+            /** Id */
+            id: number;
+            /** Ingreso Id */
+            ingreso_id: number;
+            /** Folio Lm */
+            folio_lm: string | null;
+            /** Tipo Lm */
+            tipo_lm: string;
+            tipo_reposo: components["schemas"]["app__domain__enums_licencia__TipoReposo"];
+            /** Cantidad Dias */
+            cantidad_dias: number;
+            /**
+             * Fecha Inicio
+             * Format: date
+             */
+            fecha_inicio: string;
+            /**
+             * Fecha Termino
+             * Format: date
+             */
+            fecha_termino: string;
+            /** Diagnostico */
+            diagnostico: string;
+            /** Eeag Gaf */
+            eeag_gaf: number | null;
+            /** Eeag Gaf Tramo */
+            eeag_gaf_tramo?: string | null;
+            envio_isl: components["schemas"]["EstadoEnvioISL"];
+            /** Anulada */
+            anulada: boolean;
+            /** Paciente Id */
+            paciente_id: number;
+            /** Paciente Nombre */
+            paciente_nombre: string;
+            /** Paciente Rut */
+            paciente_rut: string | null;
+            /** Folio */
+            folio: string;
+        };
+        /**
          * LicenciaSugeridaRead
          * @description Una licencia leída de una atención de SALUTEM, todavía sin registrar.
          *
@@ -5003,6 +5140,18 @@ export interface components {
             estado_reca?: components["schemas"]["TipoReca"] | null;
             /** Observaciones */
             observaciones?: string | null;
+        };
+        /**
+         * LicenciasListado
+         * @description Respuesta de GET /api/v1/licencias: las que cumplen los filtros (máx. ``limite``).
+         */
+        LicenciasListado: {
+            /** Total */
+            total: number;
+            /** Limite */
+            limite: number;
+            /** Items */
+            items: components["schemas"]["LicenciaListadoItem"][];
         };
         /**
          * LicenciasResponse
@@ -8573,6 +8722,37 @@ export interface operations {
             };
         };
     };
+    listar_contactos_api_v1_casos_ept__caso_id__contactos_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caso_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactoEptRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     agregar_contacto_api_v1_casos_ept__caso_id__contactos_post: {
         parameters: {
             query?: never;
@@ -8596,6 +8776,72 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ContactoEptRead"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    editar_contacto_api_v1_casos_ept__caso_id__contactos__contacto_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caso_id: number;
+                contacto_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContactoEptPayload"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactoEptRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    eliminar_contacto_api_v1_casos_ept__caso_id__contactos__contacto_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caso_id: number;
+                contacto_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -9562,6 +9808,42 @@ export interface operations {
             };
         };
     };
+    listar_licencias_api_v1_licencias_get: {
+        parameters: {
+            query?: {
+                /** @description Tipo de licencia (1, 5, 6…) */
+                tipo_lm?: string | null;
+                tipo_reposo?: components["schemas"]["app__domain__enums_licencia__TipoReposo"] | null;
+                envio_isl?: components["schemas"]["EstadoEnvioISL"] | null;
+                /** @description Solo las que cubren el día de hoy */
+                vigentes?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LicenciasListado"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     crear_api_v1_licencias_post: {
         parameters: {
             query?: never;
@@ -10188,6 +10470,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DashboardOperativo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_dashboard_operativo_detalle_api_v1_dashboard_operativo_detalle_get: {
+        parameters: {
+            query: {
+                indicador: components["schemas"]["Indicador"];
+                fecha_desde?: string | null;
+                fecha_hasta?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetalleIndicador"];
                 };
             };
             /** @description Validation Error */

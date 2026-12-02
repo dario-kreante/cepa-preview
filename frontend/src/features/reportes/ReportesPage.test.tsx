@@ -441,11 +441,46 @@ describe("ReportesPage — ODA vencidas: carga, columnas, gestión, filtro y Exc
     const clic = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
     renderPage("/reportes?tab=odas");
     await screen.findByText("Paciente Prueba");
+    // Sin consultar, el Excel sigue con lo que está en pantalla (sin filtro).
     fireEvent.change(screen.getByTestId("filtro-programa"), { target: { value: "pipt" } });
     fireEvent.click(screen.getByTestId("btn-excel-odas"));
-    await waitFor(() => expect(clic).toHaveBeenCalled());
+    await waitFor(() => expect(clic).toHaveBeenCalledTimes(1));
+    expect(pedido).toBe("");
+    // Tras consultar, el Excel usa el filtro consultado.
+    fireEvent.click(screen.getByTestId("btn-generar-reporte"));
+    await waitFor(() => expect(screen.queryByText("Consultando…")).toBeNull());
+    fireEvent.click(screen.getByTestId("btn-excel-odas"));
+    await waitFor(() => expect(clic).toHaveBeenCalledTimes(2));
     expect(pedido).toBe("?programa=pipt");
     expect(crear).toHaveBeenCalled();
+    clic.mockRestore();
+  });
+
+  it("filtra por región y el Excel usa la misma región (Q-022)", async () => {
+    const consultas: string[] = [];
+    let pedidoExcel = "";
+    server.use(
+      http.get(`${BASE}/api/v1/reportes/odas-vencidas`, ({ request }) => {
+        consultas.push(new URL(request.url).search);
+        return HttpResponse.json(odasVencidasResp([ODA_VENCIDA]));
+      }),
+      http.get(`${BASE}/api/v1/reportes/odas-vencidas/excel`, ({ request }) => {
+        pedidoExcel = new URL(request.url).search;
+        return new HttpResponse(new Uint8Array([80, 75, 3, 4]));
+      }),
+    );
+    (URL as unknown as { createObjectURL: unknown }).createObjectURL = vi.fn(() => "blob:x");
+    (URL as unknown as { revokeObjectURL: unknown }).revokeObjectURL = vi.fn();
+    const clic = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    renderPage("/reportes?tab=odas");
+    await screen.findByText("Paciente Prueba");
+    fireEvent.change(screen.getByTestId("filtro-region-odas"), { target: { value: "Biobío" } });
+    fireEvent.click(screen.getByTestId("btn-generar-reporte"));
+    await waitFor(() => expect(consultas).toHaveLength(2));
+    expect(new URLSearchParams(consultas[1]).get("region")).toBe("Biobío");
+    fireEvent.click(screen.getByTestId("btn-excel-odas"));
+    await waitFor(() => expect(clic).toHaveBeenCalled());
+    expect(new URLSearchParams(pedidoExcel).get("region")).toBe("Biobío");
     clic.mockRestore();
   });
 });

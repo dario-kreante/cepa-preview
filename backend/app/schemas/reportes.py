@@ -75,6 +75,27 @@ class DashboardOperativo(BaseModel):
     tendencia_semanal: list[PuntoTendencia]
 
 
+class FilaDetalleIndicador(BaseModel):
+    """Un paciente (o una cita) que compone una tarjeta del dashboard operativo."""
+
+    paciente_id: int | None  # None: persona de SALUTEM que no está en el SIGE
+    nombre: str
+    rut: str | None
+    folio: str | None
+    fecha: date | None
+    detalle: str | None
+
+
+class DetalleIndicador(BaseModel):
+    """Respuesta de GET /dashboard/operativo/detalle (Q-016 / Q-017)."""
+
+    indicador: str
+    titulo: str
+    periodo_desde: date
+    periodo_hasta: date
+    filas: list[FilaDetalleIndicador]
+
+
 class IngresosActivos(BaseModel):
     """Respuesta de GET /dashboard/activos (píldora "N activos" del Topbar)."""
     total: int

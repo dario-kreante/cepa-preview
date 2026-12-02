@@ -435,11 +435,19 @@ export function EptPage() {
     .map((f) => ({ id: f.ingresoId, folio: f.folio, fecha_ingreso: f.fechaIngreso }));
 
   // ── Caso activo: desde el listado, al crear, o ?caso=<id> (enlace de una alerta) ──
-  const [casoId, setCasoId] = useState<number | null>(() => {
+  const casoUrl = (() => {
     const param = searchParams.get("caso");
     const n = param ? parseInt(param, 10) : NaN;
     return Number.isInteger(n) && n > 0 ? n : null;
-  });
+  })();
+  const [casoId, setCasoId] = useState<number | null>(casoUrl);
+  // Q-023a: una alerta pinchada estando ya en Seguimiento EPT cambia ?caso= sin remontar la
+  // página; el caso se sigue a la URL (ajuste durante el render, no en un efecto).
+  const [casoUrlVisto, setCasoUrlVisto] = useState(casoUrl);
+  if (casoUrl !== casoUrlVisto) {
+    setCasoUrlVisto(casoUrl);
+    if (casoUrl !== null) setCasoId(casoUrl);
+  }
 
   const hasSearched = q.length > 0;
 

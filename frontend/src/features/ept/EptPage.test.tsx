@@ -3,7 +3,7 @@ import { http, HttpResponse } from "msw";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter } from "react-router-dom";
+import { Link, MemoryRouter } from "react-router-dom";
 import { server } from "@/test/msw/server";
 import { AuthProvider } from "@/lib/auth/AuthContext";
 import { tokenStore } from "@/lib/tokenStore";
@@ -294,6 +294,30 @@ describe("EptPage", () => {
 
     expect(screen.getByText("Abierto")).toBeInTheDocument();
     expect(screen.getByText("EISTA-001")).toBeInTheDocument();
+  });
+
+  it("estando ya en Seguimiento EPT, una alerta (?caso=) abre el caso (Q-023a)", async () => {
+    server.use(
+      http.get(`${BASE}/api/v1/casos-ept/:casoId`, ({ params }) =>
+        String(params.casoId) === "55" ? HttpResponse.json(MOCK_CASO) : new HttpResponse(null, { status: 404 }),
+      ),
+    );
+    tokenStore.setAccess(ADMIN_TOKEN);
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={["/ept"]}>
+          <AuthProvider>
+            {/* Simula la campana de alertas, que navega sin desmontar la página. */}
+            <Link to="/ept?caso=55">alerta EPT</Link>
+            <EptPage />
+          </AuthProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(screen.queryByText("María González")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByText("alerta EPT"));
+    await waitFor(() => expect(screen.getByText("María González")).toBeInTheDocument(), { timeout: 8000 });
   });
 
   // ── Empty / error states ───────────────────────────────────────────────────

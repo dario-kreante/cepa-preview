@@ -17,7 +17,13 @@ from app.db.session import get_db
 from app.models.cita import Cita
 from app.models.ingreso import Ingreso
 from app.domain.enums import EstadoCaso
-from app.schemas.reportes import DashboardOperativo, IngresosActivos, ResumenDashboard
+from app.schemas.reportes import (
+    DashboardOperativo,
+    DetalleIndicador,
+    IngresosActivos,
+    ResumenDashboard,
+)
+from app.services.dashboard_detalle import Indicador, detalle_indicador
 from app.services.dashboard_operativo import PeriodoInvalido, resumen_operativo
 from app.services.reportes_filtros import (
     FiltrosDashboard,
@@ -90,6 +96,22 @@ def get_dashboard_operativo(
     30 días) y lo que hay que gestionar hoy (licencias, ODAs, alertas, borradores)."""
     try:
         return resumen_operativo(db, fecha_desde, fecha_hasta)
+    except PeriodoInvalido as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get("/operativo/detalle", response_model=DetalleIndicador)
+def get_dashboard_operativo_detalle(
+    indicador: Indicador = Query(...),
+    fecha_desde: date | None = Query(None),
+    fecha_hasta: date | None = Query(None),
+    db: Session = Depends(get_db),
+    _current_user=Depends(_lector),
+) -> DetalleIndicador:
+    """Q-016 / Q-017: pacientes que componen una tarjeta del dashboard operativo, con
+    el mismo período y las mismas reglas que la cifra."""
+    try:
+        return detalle_indicador(db, indicador, fecha_desde, fecha_hasta)
     except PeriodoInvalido as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 

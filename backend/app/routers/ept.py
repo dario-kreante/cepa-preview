@@ -35,6 +35,8 @@ from app.services.ept import (
     actualizar_plazo_ept,
     actualizar_proceso_ept,
     agregar_contacto_ept,
+    listar_contactos_ept,
+    obtener_contacto_ept_o_404,
     crear_caso_ept,
     crear_plazo_ept,
     crear_proceso_ept,
@@ -188,6 +190,70 @@ def agregar_contacto(
     db.commit()
     db.refresh(contacto)
     return contacto
+
+
+@router.get(
+    "/{caso_id}/contactos",
+    response_model=list[ContactoEptRead],
+    dependencies=[Depends(_reader)],
+)
+def listar_contactos(caso_id: int, db: Session = Depends(get_db)) -> list[ContactoEptRead]:
+    """Q-023b: los contactos guardados se ven al volver a abrir la EPT."""
+    obtener_caso_ept_o_404(db, caso_id)
+    return listar_contactos_ept(db, caso_id)
+
+
+@router.put(
+    "/{caso_id}/contactos/{contacto_id}",
+    response_model=ContactoEptRead,
+    dependencies=[Depends(_writer)],
+)
+def editar_contacto(
+    caso_id: int,
+    contacto_id: int,
+    payload: ContactoEptPayload,
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
+) -> ContactoEptRead:
+    contacto = obtener_contacto_ept_o_404(db, caso_id, contacto_id)
+    anterior = contacto.correo
+    contacto.correo = str(payload.correo)
+    record_audit(
+        db,
+        actor=current_user.username,
+        action="UPDATE",
+        entity="contacto_ept",
+        entity_id=str(contacto.id),
+        valor_anterior=anterior,
+        valor_nuevo=contacto.correo,
+    )
+    db.commit()
+    db.refresh(contacto)
+    return contacto
+
+
+@router.delete(
+    "/{caso_id}/contactos/{contacto_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(_writer)],
+)
+def eliminar_contacto(
+    caso_id: int,
+    contacto_id: int,
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
+) -> None:
+    contacto = obtener_contacto_ept_o_404(db, caso_id, contacto_id)
+    record_audit(
+        db,
+        actor=current_user.username,
+        action="DELETE",
+        entity="contacto_ept",
+        entity_id=str(contacto.id),
+        valor_anterior=contacto.correo,
+    )
+    db.delete(contacto)
+    db.commit()
 
 
 # ──────────────────────────────

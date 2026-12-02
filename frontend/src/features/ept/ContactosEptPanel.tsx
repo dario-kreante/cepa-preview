@@ -1,19 +1,18 @@
 /**
- * ContactosEptPanel — add contactos (correo) for an active caso EPT.
+ * ContactosEptPanel — correos de coordinación EPT del caso (Q-023b, QA 25-11).
  *
- * Note: there is NO GET endpoint for contactos, so this panel keeps a local
- * session list of contacts added during the current session. A note explains
- * this limitation to the user.
+ * Lista los contactos guardados (se ven al volver a abrir la EPT), permite agregar
+ * más de 3, corregir un correo y quitarlo.
  */
 import { useState } from "react";
 import { z } from "zod";
-import { Mail, UserPlus } from "lucide-react";
+import { Check, Mail, Pencil, Trash2, UserPlus, X } from "lucide-react";
 import { toast } from "sonner";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useAgregarContacto } from "./hooks";
+import { useAgregarContacto, useContactos, useEditarContacto, useEliminarContacto } from "./hooks";
 import type { ContactoEptRead } from "./api";
 
 interface Props {
@@ -21,42 +20,123 @@ interface Props {
   canWrite: boolean;
 }
 
-const emailSchema = z.string().email("Correo electrónico inválido");
+const emailSchema = z.string().trim().email("Correo electrónico inválido");
+
+function errorDe(valor: string): string | null {
+  const r = emailSchema.safeParse(valor);
+  return r.success ? null : r.error.errors[0].message;
+}
+
+function FilaContacto({ contacto, casoId, canWrite }: { contacto: ContactoEptRead; casoId: number; canWrite: boolean }) {
+  const [editando, setEditando] = useState(false);
+  const [valor, setValor] = useState(contacto.correo);
+  const [error, setError] = useState<string | null>(null);
+  const editar = useEditarContacto();
+  const eliminar = useEliminarContacto();
+
+  async function guardar() {
+    const e = errorDe(valor);
+    if (e) return setError(e);
+    try {
+      await editar.mutateAsync({ casoId, contactoId: contacto.id, body: { correo: valor.trim() } });
+      setEditando(false);
+      toast.success("Contacto actualizado");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "No se pudo editar el contacto");
+    }
+  }
+
+  async function quitar() {
+    if (!window.confirm(`¿Quitar el contacto ${contacto.correo}?`)) return;
+    try {
+      await eliminar.mutateAsync({ casoId, contactoId: contacto.id });
+      toast.success("Contacto eliminado");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "No se pudo eliminar el contacto");
+    }
+  }
+
+  return (
+    <li className="flex items-center gap-2 text-[13px] py-1 px-2 rounded-md bg-muted/30" data-testid="contacto-item">
+      <Mail className="size-3 text-muted-foreground shrink-0" />
+      {editando ? (
+        <div className="flex-1 space-y-1">
+          <div className="flex items-center gap-1">
+            <Input
+              value={valor}
+              onChange={(e) => {
+                setValor(e.target.value);
+                setError(null);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  void guardar();
+                }
+              }}
+              className="h-8 text-[13px]"
+              aria-label={`Editar correo ${contacto.correo}`}
+              data-testid="input-editar-contacto"
+            />
+            <Button size="icon" variant="ghost" onClick={() => void guardar()} disabled={editar.isPending} aria-label="Guardar correo">
+              <Check className="size-3.5" />
+            </Button>
+            <Button
+              size="icon"
+              variant="ghost"
+              onClick={() => {
+                setEditando(false);
+                setValor(contacto.correo);
+                setError(null);
+              }}
+              aria-label="Cancelar edición"
+            >
+              <X className="size-3.5" />
+            </Button>
+          </div>
+          {error && <p className="text-[11.5px] text-destructive">{error}</p>}
+        </div>
+      ) : (
+        <>
+          <span className="flex-1">{contacto.correo}</span>
+          {canWrite && (
+            <>
+              <Button size="icon" variant="ghost" onClick={() => setEditando(true)} aria-label={`Editar ${contacto.correo}`}>
+                <Pencil className="size-3.5" />
+              </Button>
+              <Button
+                size="icon"
+                variant="ghost"
+                onClick={() => void quitar()}
+                disabled={eliminar.isPending}
+                aria-label={`Quitar ${contacto.correo}`}
+              >
+                <Trash2 className="size-3.5" />
+              </Button>
+            </>
+          )}
+        </>
+      )}
+    </li>
+  );
+}
 
 export function ContactosEptPanel({ casoId, canWrite }: Props) {
   const [correo, setCorreo] = useState("");
   const [emailError, setEmailError] = useState<string | null>(null);
-  const [sessionContactos, setSessionContactos] = useState<ContactoEptRead[]>(
-    []
-  );
-
+  const { data: contactos = [], isLoading, isError } = useContactos(casoId);
   const { mutateAsync, isPending } = useAgregarContacto();
 
-  function validateEmail(value: string): boolean {
-    const result = emailSchema.safeParse(value);
-    if (!result.success) {
-      setEmailError(result.error.errors[0].message);
-      return false;
-    }
-    setEmailError(null);
-    return true;
-  }
-
   async function handleAgregar() {
-    if (!validateEmail(correo)) {
-      return;
-    }
-
+    const e = errorDe(correo);
+    if (e) return setEmailError(e);
     try {
-      const contacto = await mutateAsync({ casoId, body: { correo } });
-      setSessionContactos((prev) => [...prev, contacto]);
+      await mutateAsync({ casoId, body: { correo: correo.trim() } });
       setCorreo("");
       setEmailError(null);
       toast.success("Contacto agregado");
     } catch (err) {
-      const msg =
-        err instanceof Error ? err.message : "Error al agregar el contacto";
-      toast.error(msg);
+      toast.error(err instanceof Error ? err.message : "Error al agregar el contacto");
     }
   }
 
@@ -93,10 +173,7 @@ export function ContactosEptPanel({ casoId, canWrite }: Props) {
                 aria-invalid={emailError ? "true" : undefined}
               />
               {emailError && (
-                <p
-                  className="text-[11.5px] text-destructive"
-                  data-testid="error-correo"
-                >
+                <p className="text-[11.5px] text-destructive" data-testid="error-correo">
                   {emailError}
                 </p>
               )}
@@ -114,36 +191,20 @@ export function ContactosEptPanel({ casoId, canWrite }: Props) {
         </div>
       )}
 
-      {/* Session contactos list */}
-      {sessionContactos.length > 0 && (
-        <div className="space-y-2">
-          <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide">
-            Contactos agregados
-          </p>
-          <ul className="space-y-1" data-testid="lista-contactos">
-            {sessionContactos.map((c) => (
-              <li
-                key={c.id}
-                className="flex items-center gap-2 text-[13px] py-1 px-2 rounded-md bg-muted/30"
-                data-testid="contacto-item"
-              >
-                <Mail className="size-3 text-muted-foreground shrink-0" />
-                <span>{c.correo}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
+      {isLoading && <p className="text-[13px] text-muted-foreground">Cargando contactos…</p>}
+      {isError && <p className="text-[13px] text-destructive">No se pudieron cargar los contactos.</p>}
+
+      {contactos.length > 0 && (
+        <ul className="space-y-1" data-testid="lista-contactos">
+          {contactos.map((c) => (
+            <FilaContacto key={`${c.id}-${c.correo}`} contacto={c} casoId={casoId} canWrite={canWrite} />
+          ))}
+        </ul>
       )}
 
-      {sessionContactos.length === 0 && !canWrite && (
-        <p className="text-[13px] text-muted-foreground">
-          Sin contactos registrados en esta sesión.
-        </p>
+      {!isLoading && !isError && contactos.length === 0 && (
+        <p className="text-[13px] text-muted-foreground">Sin contactos registrados.</p>
       )}
-
-      <p className="text-[11.5px] text-muted-foreground/70 italic">
-        Los contactos agregados se muestran en esta sesión
-      </p>
     </Card>
   );
 }
