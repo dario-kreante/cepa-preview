@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel
@@ -62,6 +62,9 @@ class FarmacoConvenioItem(BaseModel):
     clasificacion: ClasificacionFarmaco
     detalle: str
     coincidencias: list[str]
+    # QA-013: cruce con la planilla mensual de retiros (None = mes sin planilla cargada).
+    retiro: Literal["Retirado", "No retirado", "Retiro parcial"] | None = None
+    retiro_detalle: str | None = None
 
 
 class ResumenClasificacion(BaseModel):
@@ -75,3 +78,18 @@ class ReporteFarmacosConvenioResponse(BaseModel):
     total: int
     resumen: list[ResumenClasificacion]
     items: list[FarmacoConvenioItem]
+
+
+class RetirosCargaResumen(BaseModel):
+    """Respuesta de la carga de la planilla mensual de retiros (QA-013)."""
+
+    mes: str
+    archivo: str
+    filas_guardadas: int
+    errores: list[str]
+
+
+class RetirosMes(BaseModel):
+    mes: str
+    filas: int
+    cargado_en: datetime

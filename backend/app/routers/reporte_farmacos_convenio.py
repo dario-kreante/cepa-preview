@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from collections import Counter
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, UploadFile, status
 from sqlalchemy.orm import Session
 
 from app.audit.service import record_audit
@@ -16,10 +16,12 @@ from app.db.session import get_db
 from app.routers.reporte_ambulatorio import Desde, Hasta, _excel, _validar_rango
 from app.schemas.reportes_ambulatorio_externalizado import (
     FarmacoConvenioItem,
+    RetirosCargaResumen,
+    RetirosMes,
     ReporteFarmacosConvenioResponse,
     ResumenClasificacion,
 )
-from app.services import reporte_farmacos_convenio
+from app.services import reporte_farmacos_convenio, retiros_externalizado
 
 router = APIRouter(prefix="/api/v1/reportes", tags=["reportes"])
 
@@ -76,3 +78,52 @@ def get_farmacos_convenio_excel(
     return _excel(
         contenido, f"externalizado-{fecha_desde.isoformat()}-{fecha_hasta.isoformat()}.xlsx"
     )
+
+
+# ── QA-013: planilla mensual de retiros de Externalizado ─────────────────────
+
+MAX_BYTES_PLANILLA = 10 * 1024 * 1024
+
+
+@router.post("/farmacos-convenio/retiros", response_model=RetirosCargaResumen)
+async def cargar_retiros(
+    file: UploadFile,
+    mes: str = Query(..., pattern=r"^\d{4}-(0[1-9]|1[0-2])$", description="Mes de la planilla, AAAA-MM"),
+    db: Session = Depends(get_db),
+    current_user=Depends(_lector_farmacos),
+) -> RetirosCargaResumen:
+    """Sube la planilla de Externalizado del mes (xlsx o csv con RUT, paciente, medicamento,
+    cantidad y fecha de retiro). Reemplaza la del mismo mes."""
+    nombre = file.filename or ""
+    if not nombre.lower().endswith((".xlsx", ".csv")):
+        raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "La planilla debe ser .xlsx o .csv.")
+    contenido = await file.read(MAX_BYTES_PLANILLA + 1)
+    if len(contenido) > MAX_BYTES_PLANILLA:
+        raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "La planilla supera el máximo de 10 MB.")
+    try:
+        lectura = retiros_externalizado.leer_planilla(contenido, nombre)
+    except retiros_externalizado.PlanillaInvalida as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+    if not lectura.filas:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "La planilla no trae filas válidas. " + " ".join(lectura.errores[:5]),
+        )
+    retiros_externalizado.guardar_mes(db, mes, lectura.filas, current_user.username)
+    record_audit(
+        db, actor=current_user.username, action="CREATE", entity="retiro_externalizado",
+        entity_id=f"{mes}|filas={len(lectura.filas)}",
+    )
+    db.commit()
+    return RetirosCargaResumen(
+        mes=mes, archivo=nombre, filas_guardadas=len(lectura.filas), errores=lectura.errores[:50],
+    )
+
+
+@router.get("/farmacos-convenio/retiros", response_model=list[RetirosMes])
+def listar_retiros(
+    db: Session = Depends(get_db),
+    _current_user=Depends(_lector_farmacos),
+) -> list[RetirosMes]:
+    """Meses con planilla de retiros cargada."""
+    return [RetirosMes(mes=m, filas=n, cargado_en=c) for m, n, c in retiros_externalizado.meses_cargados(db)]

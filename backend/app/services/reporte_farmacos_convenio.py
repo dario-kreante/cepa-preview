@@ -26,6 +26,7 @@ from app.models.farmacos import EsquemaIndicacion, Receta, RegistroFarmacologico
 from app.models.ingreso import Ingreso
 from app.models.paciente import Paciente
 from app.services.excel import planilla
+from app.services.retiros_externalizado import CruceRetiros
 
 _SANTIAGO = ZoneInfo("America/Santiago")
 SEPARADOR = " / "
@@ -50,6 +51,8 @@ class FilaFarmaco:
     clasificacion: str
     detalle: str
     coincidencias: list[str]
+    retiro: str | None = None
+    retiro_detalle: str | None = None
 
 
 def cargar_clasificador(db: Session) -> Clasificador:
@@ -127,6 +130,13 @@ def construir_filas(
         dosis = SEPARADOR.join(x for x in (ind.dosis, ind.frecuencia) if x) or None
         agregar("Esquema", ind.id, _fecha_local(ind.created_at), ing, pac, ind.medicamento, dosis)
 
+    # QA-013: cruce con la planilla de retiros de cada mes del período.
+    meses = {f"{f.fecha.year:04d}-{f.fecha.month:02d}" for f in filas}
+    cruce = CruceRetiros(db, meses)
+    for f in filas:
+        e = cruce.estado(f.paciente_rut, f.farmaco, f.fecha)
+        f.retiro, f.retiro_detalle = e.estado, e.detalle
+
     filas.sort(key=lambda f: (f.fecha, f.paciente_nombre, f.origen, f.registro_id))
     return filas
 
@@ -135,7 +145,7 @@ def construir_filas(
 
 ENCABEZADOS_EXCEL = (
     "Fecha", "Paciente", "RUT", "Folio", "Programa", "Origen", "Fármaco", "Dosis",
-    "Código SAP", "Clasificación", "Detalle", "Coincide con",
+    "Código SAP", "Clasificación", "Detalle", "Coincide con", "Retiro", "Fecha de retiro",
 )
 
 
@@ -147,9 +157,9 @@ def generar_excel(filas: list[FilaFarmaco]) -> bytes:
             [
                 f.fecha, f.paciente_nombre, f.paciente_rut, f.folio, f.programa, f.origen,
                 f.farmaco, f.dosis, f.codigo_sap, f.clasificacion, f.detalle,
-                SEPARADOR.join(f.coincidencias),
+                SEPARADOR.join(f.coincidencias), f.retiro or "Sin planilla", f.retiro_detalle,
             ]
             for f in filas
         ),
-        anchos=(12, 30, 14, 14, 18, 10, 30, 18, 11, 18, 48, 48),
+        anchos=(12, 30, 14, 14, 18, 10, 30, 18, 11, 18, 48, 48, 14, 24),
     )
