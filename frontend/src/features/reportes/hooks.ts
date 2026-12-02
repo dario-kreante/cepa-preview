@@ -1,6 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import {
   cambiarGestionOda,
+  cargarPlanillaMontos,
   descargarAmbulatorioExcel,
   descargarOdasVencidasExcel,
   importarReporteIsl,
@@ -83,4 +84,10 @@ export function useDescargarAmbulatorioExcel() {
 
 export function useReporteAdherencia() {
   return useMutation({ mutationFn: (folioId: number) => reporteAdherencia(folioId) });
+}
+
+export function useCargarPlanillaMontos() {
+  return useMutation({
+    mutationFn: ({ file, anio }: { file: File; anio: number }) => cargarPlanillaMontos(file, anio),
+  });
 }

@@ -5,15 +5,17 @@
  */
 import { useState } from "react";
 import { toast } from "sonner";
-import { Download, FileText } from "lucide-react";
+import { Download, FileText, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useAuth } from "@/lib/auth/AuthContext";
+import { tieneRol } from "@/lib/rbac";
 import { REGIONES_CHILE } from "@/lib/regiones";
 import { cn, fmtDate } from "@/lib/utils";
 import type { FiltroAmbulatorio, ProgramaFiltro } from "./api";
-import { useDescargarAmbulatorioExcel, useReporteAmbulatorio } from "./hooks";
+import { useCargarPlanillaMontos, useDescargarAmbulatorioExcel, useReporteAmbulatorio } from "./hooks";
 
 const SELECT_CLS =
   "h-9 pl-3 pr-8 text-[12.5px] border rounded-md bg-card hover:bg-muted/30 cursor-pointer focus:outline-none focus:ring-2 focus:ring-ring font-medium";
@@ -50,7 +52,72 @@ const COLUMNAS = [
 
 const v = (x: string | number | null | undefined) => (x == null || x === "" ? SIN_DATO : x);
 
+/**
+ * COR-06: Coordinación sube la planilla de montos del año (código y/o glosa de la prestación
+ * y monto). El reporte toma el monto según el año de la atención. Reemplaza la del mismo año.
+ */
+function CargaPlanillaMontos() {
+  const [anio, setAnio] = useState(String(new Date().getFullYear()));
+  const [archivo, setArchivo] = useState<File | null>(null);
+  const carga = useCargarPlanillaMontos();
+  const anioValido = /^20\d{2}$/.test(anio);
+
+  async function cargar() {
+    if (!archivo || !anioValido) return;
+    try {
+      const r = await carga.mutateAsync({ file: archivo, anio: Number(anio) });
+      toast.success(
+        `Montos ${r.anio} cargados: ${r.filas_guardadas} prestaciones` +
+          (r.errores.length ? ` (${r.errores.length} avisos)` : ""),
+      );
+      if (r.errores.length) toast.warning(r.errores.slice(0, 3).join(" "));
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "No se pudo cargar la planilla de montos");
+    }
+  }
+
+  return (
+    <div className="mt-3 flex flex-wrap items-end gap-3 border-t pt-3" data-testid="carga-montos">
+      <div>
+        <Label htmlFor="montos-anio">Año de los montos</Label>
+        <Input
+          id="montos-anio"
+          inputMode="numeric"
+          value={anio}
+          onChange={(e) => setAnio(e.target.value.trim())}
+          className="h-9 w-[110px]"
+        />
+      </div>
+      <div>
+        <Label htmlFor="montos-archivo">Planilla de montos (.xlsx o .csv)</Label>
+        <Input
+          id="montos-archivo"
+          type="file"
+          accept=".xlsx,.csv"
+          onChange={(e) => setArchivo(e.target.files?.[0] ?? null)}
+          className="h-9"
+        />
+      </div>
+      <Button
+        size="sm"
+        variant="outline"
+        onClick={() => void cargar()}
+        disabled={!anioValido || !archivo || carga.isPending}
+        data-testid="btn-cargar-montos"
+      >
+        <Upload className="size-3.5" />
+        {carga.isPending ? "Cargando…" : "Cargar montos del año"}
+      </Button>
+      <p className="basis-full max-w-3xl text-[12px] text-muted-foreground">
+        Columnas: código y/o glosa de la prestación y monto (opcionales: año, IVA y monto total).
+        Subir de nuevo el mismo año la reemplaza. Vuelve a generar el reporte para ver los montos.
+      </p>
+    </div>
+  );
+}
+
 export function AmbulatorioTab() {
+  const { rol } = useAuth();
   const [desde, setDesde] = useState("");
   const [hasta, setHasta] = useState("");
   const [programa, setPrograma] = useState<ProgramaFiltro | "">("");
@@ -169,9 +236,11 @@ export function AmbulatorioTab() {
           que no se pagan (Contención psicológica, Evaluación médica PAPT, Epícrisis, Gestión
           administrativa, Registro de primera acogida). Suma las prestaciones de Seguimiento EPT
           (evaluación de puesto de trabajo, informe, portal peritaje, obstaculización) aunque no
-          haya atenciones. La ODA/OPA es la orden registrada en SIGE que cubre la fecha. SIGE no
-          guarda el N° de cuenta ni los montos: esas columnas quedan vacías.
+          haya atenciones. La ODA/OPA es la orden registrada en SIGE que cubre la fecha. Los montos
+          salen de la planilla de montos del año de la atención (vacíos si no hay planilla o la
+          prestación no está). SIGE no guarda el N° de cuenta: esa columna queda vacía.
         </p>
+        {tieneRol(rol, "Coordinacion") && <CargaPlanillaMontos />}
       </Card>
 
       {m.data &&

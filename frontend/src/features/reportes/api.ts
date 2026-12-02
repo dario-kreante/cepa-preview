@@ -231,3 +231,23 @@ export async function descargarAmbulatorioExcel(
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
+
+// ── COR-06: planilla anual de montos de las prestaciones ─────────────────────
+
+export type MontosCargaResumen = components["schemas"]["MontosCargaResumen"];
+
+/** POST /api/v1/reportes/ambulatorio/montos?anio=AAAA (multipart): reemplaza los montos del año. */
+export async function cargarPlanillaMontos(file: File, anio: number): Promise<MontosCargaResumen> {
+  const fd = new FormData();
+  fd.append("file", file);
+  const { data, error } = await api.POST("/api/v1/reportes/ambulatorio/montos", {
+    params: { query: { anio } },
+    body: fd as never,
+    bodySerializer: (b) => b as unknown as FormData,
+  });
+  if (error || !data) {
+    const detail = (error as { detail?: unknown } | undefined)?.detail;
+    throw new Error(typeof detail === "string" ? detail : "No se pudo cargar la planilla de montos.");
+  }
+  return data;
+}

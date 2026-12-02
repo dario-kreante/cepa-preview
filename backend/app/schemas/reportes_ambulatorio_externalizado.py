@@ -93,3 +93,18 @@ class RetirosMes(BaseModel):
     mes: str
     filas: int
     cargado_en: datetime
+
+
+class MontosCargaResumen(BaseModel):
+    """Respuesta de la carga de la planilla anual de montos (COR-06)."""
+
+    anio: int
+    archivo: str
+    filas_guardadas: int
+    errores: list[str]
+
+
+class MontosAnio(BaseModel):
+    anio: int
+    filas: int
+    cargado_en: datetime
