@@ -163,6 +163,60 @@ def get_caso_consolidado(db: Session, ingreso_id: int) -> CasoConsolidadoRead | 
     )
 
 
+from app.services.adherencia import calcular_pct_adherencia  # noqa: E402
+
+NO_APLICA = "No aplica"
+TIPOS_ALTA = {"medica": "Médica", "psicologica": "Psicológica", "terapeutica": "Terapéutica"}
+_RECA_ETIQUETA = {
+    "EP": "Enfermedad profesional (EP)", "EC": "Enfermedad común (EC)",
+    "AT": "Accidente del trabajo (AT)", "AC": "Accidente común (AC)", "NPE": "NPE",
+    "no_aplica": NO_APLICA,
+}
+
+
+def _categoria_profesional(especialidad: str | None) -> str | None:
+    """QA-004: médico, psiquiatra o psicólogo según la especialidad de la atención."""
+    clave = _clave(especialidad or "")
+    if "psiquiatr" in clave:
+        return "psiquiatra"
+    if "psicolog" in clave:
+        return "psicologo"
+    if "medic" in clave:
+        return "medico"
+    return None
+
+
+def _datos_qa004(db: Session, ingreso_ids: list[int]) -> dict[int, dict]:
+    """Profesionales (último de cada tipo con atención realizada), adherencia y fecha de
+    envío del caso EPT, por ingreso. Consultas en lote (Oracle: máx. 1000 en un IN)."""
+    from app.agendamiento.salutem import lotes
+    from app.models.cita import Cita
+    from app.models.ept import CasoEpt, PlazoEpt
+
+    datos: dict[int, dict] = {i: {"realizadas": 0, "inasistencias": 0} for i in ingreso_ids}
+    for lote in lotes(ingreso_ids):
+        for ing_id, estado, especialidad, profesional in db.execute(
+            select(Cita.ingreso_id, Cita.estado, Cita.especialidad, Cita.profesional_nombre)
+            .where(Cita.ingreso_id.in_(lote), Cita.estado.in_(("realizada", "inasistencia")))
+            .order_by(Cita.fecha, Cita.id)
+        ).all():
+            d = datos[ing_id]
+            if estado == "inasistencia":
+                d["inasistencias"] += 1
+                continue
+            d["realizadas"] += 1
+            cat = _categoria_profesional(especialidad)
+            if cat and profesional:
+                d[cat] = profesional  # el último gana: el profesional vigente
+        for ing_id, fecha_envio in db.execute(
+            select(CasoEpt.ingreso_id, PlazoEpt.fecha_envio)
+            .join(PlazoEpt, PlazoEpt.caso_ept_id == CasoEpt.id)
+            .where(CasoEpt.ingreso_id.in_(lote))
+        ).all():
+            datos[ing_id]["fecha_envio_caso"] = fecha_envio
+    return datos
+
+
 def generar_reporte(db: Session, filtros: FiltrosReporte) -> ReporteAuditoriaRead:
     """Genera el reporte de auditoría aplicando todos los filtros (AND).
 
@@ -230,7 +284,9 @@ def generar_reporte(db: Session, filtros: FiltrosReporte) -> ReporteAuditoriaRea
 
     filas: list[FilaReporteRead] = []
     region_buscada = _clave(filtros.region) if filtros.region else None
-    for ingreso, paciente, seg in db.execute(stmt):
+    resultados = db.execute(stmt).all()
+    extra = _datos_qa004(db, [i.id for i, _, _ in resultados])
+    for ingreso, paciente, seg in resultados:
         # QA-004: la región se compara sin tildes ni mayúsculas («biobio» = «Biobío»); hay
         # valores antiguos escritos a mano que SQL no sabe normalizar en Oracle y Postgres.
         if region_buscada and _clave(paciente.region or "") != region_buscada:
@@ -260,12 +316,17 @@ def generar_reporte(db: Session, filtros: FiltrosReporte) -> ReporteAuditoriaRea
 
         # M3: fecha_calificacion_reca desde Reca
         fecha_calificacion_reca = None
+        reca_texto = None
         if rei is not None:
             reca: Reca | None = db.scalar(
                 select(Reca).where(Reca.caso_reintegro_id == rei.id)
             )
             if reca is not None:
                 fecha_calificacion_reca = reca.fecha_reca
+                reca_texto = _RECA_ETIQUETA.get(reca.tipo_reca, reca.tipo_reca)
+        x = extra.get(ingreso.id, {})
+        medico = x.get("medico") or (seg.eval_medica_medico if seg else None)
+        psicologo = x.get("psicologo") or (seg.eval_psico_psicologo if seg else None)
 
         # I2: usar EstadoReintegro para reintegro_parcial/total
         reintegro_parcial = bool(rei and rei.estado_reintegro == EstadoReintegro.PARCIAL)
@@ -298,6 +359,16 @@ def generar_reporte(db: Session, filtros: FiltrosReporte) -> ReporteAuditoriaRea
             tipo_ingreso=ingreso.tipo_ingreso,
             programa=ingreso.programa or (seg.programa if seg else None),
             convenio=ingreso.tipo_convenio,
+            fecha_ingreso=ingreso.fecha_ingreso,
+            profesional_medico=medico,
+            profesional_psiquiatra=x.get("psiquiatra") or NO_APLICA,
+            profesional_psicologo=psicologo,
+            fecha_envio_caso=x.get("fecha_envio_caso"),
+            reca=reca_texto,
+            adherencia=calcular_pct_adherencia(
+                x.get("realizadas", 0), x.get("realizadas", 0) + x.get("inasistencias", 0)
+            ),
+            tipo_alta=TIPOS_ALTA.get(rei.tipo_alta, rei.tipo_alta) if rei and rei.tipo_alta else None,
         )
         filas.append(fila)
 

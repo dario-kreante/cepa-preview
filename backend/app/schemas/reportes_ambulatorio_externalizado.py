@@ -31,12 +31,15 @@ class AmbulatorioItem(BaseModel):
     programa: str | None
     # «SALUTEM» (atención) o «EPT» (entrevista, informe o portal; QA-014).
     origen: str = "SALUTEM"
+    revisar: bool = False
 
 
 class ReporteAmbulatorioResponse(BaseModel):
     fecha_desde: date
     fecha_hasta: date
     total: int
+    # QA-015: filas con glosa fuera de la lista del Ambulatorio (se cuentan aparte).
+    total_revisar: int = 0
     items: list[AmbulatorioItem]
 
 

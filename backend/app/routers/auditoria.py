@@ -215,15 +215,20 @@ def descargar_reporte_csv(
             [
                 fila.ingreso_id, fila.folio, fila.numero_siniestro, fila.rut,
                 fila.nombre_completo, fila.region, fila.tipo_ingreso, fila.programa,
-                fila.convenio, fila.fecha_denuncia, fila.tipo_denuncia,
+                fila.convenio, fila.fecha_ingreso, fila.fecha_denuncia, fila.tipo_denuncia,
                 ESTADOS_CASO.get(fila.estado_caso or "", fila.estado_caso),
-                fila.diagnostico_inicial, fila.diagnostico_post_reca, fila.profesional,
-                fila.fecha_calificacion_reca, fila.reintegro_parcial, fila.reintegro_total,
+                fila.diagnostico_inicial, fila.diagnostico_post_reca, fila.profesional_medico,
+                fila.profesional_psiquiatra, fila.profesional_psicologo, fila.fecha_envio_caso,
+                fila.fecha_calificacion_reca, fila.reca,
+                None if fila.adherencia is None else f"{fila.adherencia:g}%",
+                fila.tipo_alta,
+                fila.reintegro_parcial, fila.reintegro_total,
                 fila.alta_medica, fila.alta_psicologica, fila.alta_terapeutica,
             ]
             for fila in reporte.filas
         ),
-        anchos=(10, 14, 16, 14, 32, 16, 18, 18, 26, 14, 18, 14, 30, 30, 26, 14, 12, 12, 12, 12, 12),
+        anchos=(10, 14, 16, 14, 32, 16, 18, 18, 26, 14, 14, 18, 14, 30, 30, 26, 26, 26, 14, 14,
+                26, 12, 14, 12, 12, 12, 12, 12),
     )
     nombre_archivo = f"reporte_auditoria_{filtros.fecha_desde}_{filtros.fecha_hasta}.xlsx"
     return Response(
@@ -233,10 +238,13 @@ def descargar_reporte_csv(
     )
 
 
+# QA-004 (QA 25-11): mismo orden que el ejemplo de Pilar, con las columnas en amarillo.
 ENCABEZADOS_REPORTE = (
     "ID ingreso", "Folio", "N° siniestro", "RUT", "Nombre", "Región", "Tipo de ingreso",
-    "Programa", "Convenio", "Fecha denuncia", "Tipo de denuncia", "Estado del caso",
-    "Diagnóstico inicial", "Diagnóstico post RECA", "Profesional", "Fecha calificación RECA",
+    "Programa", "Convenio", "Fecha ingreso", "Fecha denuncia", "Tipo de denuncia",
+    "Estado del caso", "Diagnóstico inicial", "Diagnóstico post RECA", "Profesional (médico)",
+    "Profesional (psiquiatra)", "Profesional (psicólogo/a)", "Fecha de envío caso (EPT)",
+    "Fecha calificación RECA", "RECA", "Adherencia", "Tipo de alta",
     "Reintegro parcial", "Reintegro total", "Alta médica", "Alta psicológica", "Alta terapéutica",
 )
 ESTADOS_CASO = {"activo": "Activo", "cerrado": "Cerrado", "derivado": "Derivado", "encuadre": "En encuadre"}

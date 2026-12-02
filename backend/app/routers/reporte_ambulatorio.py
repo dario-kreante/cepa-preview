@@ -74,6 +74,7 @@ def get_ambulatorio(
         fecha_desde=fecha_desde,
         fecha_hasta=fecha_hasta,
         total=len(filas),
+        total_revisar=sum(1 for f in filas if f.revisar),
         items=[AmbulatorioItem(**vars(f)) for f in filas],
     )
 

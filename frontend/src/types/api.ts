@@ -3015,6 +3015,11 @@ export interface components {
              * @default SALUTEM
              */
             origen: string;
+            /**
+             * Revisar
+             * @default false
+             */
+            revisar: boolean;
         };
         /**
          * ArchivoControlRead
@@ -4633,6 +4638,22 @@ export interface components {
             programa?: string | null;
             /** Convenio */
             convenio?: string | null;
+            /** Fecha Ingreso */
+            fecha_ingreso?: string | null;
+            /** Profesional Medico */
+            profesional_medico?: string | null;
+            /** Profesional Psiquiatra */
+            profesional_psiquiatra?: string | null;
+            /** Profesional Psicologo */
+            profesional_psicologo?: string | null;
+            /** Fecha Envio Caso */
+            fecha_envio_caso?: string | null;
+            /** Reca */
+            reca?: string | null;
+            /** Adherencia */
+            adherencia?: number | null;
+            /** Tipo Alta */
+            tipo_alta?: string | null;
         };
         /**
          * FiltrosReporte
@@ -6314,6 +6335,11 @@ export interface components {
             fecha_hasta: string;
             /** Total */
             total: number;
+            /**
+             * Total Revisar
+             * @default 0
+             */
+            total_revisar: number;
             /** Items */
             items: components["schemas"]["AmbulatorioItem"][];
         };

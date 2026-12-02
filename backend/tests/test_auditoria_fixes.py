@@ -615,3 +615,75 @@ def test_s2_sesiones_son_none_en_api(
     assert body["controles"]["n_sesiones_medicas"] is None
     assert body["controles"]["n_sesiones_psicologicas"] is None
     assert body["controles"]["n_sesiones_ampliacion"] is None
+
+
+# ── QA-004 (QA 25-11): columnas del ejemplo de Pilar ─────────────────────────
+
+
+def test_qa004_columnas_nuevas_en_reporte_y_descarga(
+    as_auditor: TestClient, db_session: Session, ingreso_con_reca
+):
+    import io
+
+    from openpyxl import load_workbook
+
+    from app.models.cita import Cita
+    from app.models.ept import CasoEpt, PlazoEpt
+
+    ing, _rei, _reca = ingreso_con_reca
+    db_session.add_all([
+        Cita(ingreso_id=ing.id, estado="realizada", fecha=datetime.date(2026, 3, 2),
+             especialidad="Médico/a", profesional_nombre="Dra. Antigua"),
+        Cita(ingreso_id=ing.id, estado="realizada", fecha=datetime.date(2026, 3, 9),
+             especialidad="Médico/a AT", profesional_nombre="Dr. Vigente"),
+        Cita(ingreso_id=ing.id, estado="realizada", fecha=datetime.date(2026, 3, 3),
+             especialidad="Psicología", profesional_nombre="Ps. Rojas"),
+        Cita(ingreso_id=ing.id, estado="inasistencia", fecha=datetime.date(2026, 3, 4),
+             especialidad="Psicología", profesional_nombre="Ps. Rojas"),
+        Cita(ingreso_id=ing.id, estado="anulada", fecha=datetime.date(2026, 3, 5),
+             especialidad="Psiquiatría", profesional_nombre="Dr. Anulado"),
+    ])
+    caso = CasoEpt(
+        ingreso_id=ing.id, mes="2026-03", fecha_ingreso_ept=datetime.date(2026, 3, 1),
+        nombre_trabajador="x", rut_trabajador="200000001", region_trabajador="Maule",
+        eista="Ana", factor_riesgo="sobrecarga",
+    )
+    db_session.add(caso)
+    db_session.flush()
+    db_session.add(PlazoEpt(caso_ept_id=caso.id, fecha_envio=datetime.date(2026, 3, 20)))
+    db_session.commit()
+
+    payload = {"fecha_desde": "2026-01-01", "fecha_hasta": "2026-12-31"}
+    fila = next(f for f in as_auditor.post("/api/v1/auditoria/reportes", json=payload).json()["filas"]
+                if f["folio"] == "FIX-2026-001")
+    assert fila["fecha_ingreso"] == "2026-03-01"
+    assert fila["profesional_medico"] == "Dr. Vigente"
+    assert fila["profesional_psiquiatra"] == "No aplica"  # la anulada no cuenta
+    assert fila["profesional_psicologo"] == "Ps. Rojas"
+    assert fila["fecha_envio_caso"] == "2026-03-20"
+    assert fila["reca"] == "Accidente del trabajo (AT)"
+    assert round(fila["adherencia"], 2) == 75.0  # 3 realizadas de 4 con resultado
+    assert fila["tipo_alta"] == "Terapéutica"
+
+    r = as_auditor.post("/api/v1/auditoria/reportes/descargar", json=payload)
+    ws = load_workbook(io.BytesIO(r.content)).active
+    enc = [c.value for c in ws[1]]
+    for col in ("Fecha ingreso", "Profesional (médico)", "Profesional (psiquiatra)",
+                "Profesional (psicólogo/a)", "Fecha de envío caso (EPT)", "RECA", "Adherencia",
+                "Tipo de alta"):
+        assert col in enc, col
+    datos = next(dict(zip(enc, row)) for row in ws.iter_rows(min_row=2, values_only=True)
+                 if row[enc.index("Folio")] == "FIX-2026-001")
+    assert datos["Profesional (psiquiatra)"] == "No aplica"
+    assert datos["Adherencia"] == "75%"
+
+
+def test_qa004_profesional_cae_al_seguimiento_sin_atenciones(
+    as_auditor: TestClient, ingreso_con_reca
+):
+    payload = {"fecha_desde": "2026-01-01", "fecha_hasta": "2026-12-31"}
+    fila = next(f for f in as_auditor.post("/api/v1/auditoria/reportes", json=payload).json()["filas"]
+                if f["folio"] == "FIX-2026-001")
+    assert fila["profesional_medico"] == "Dr. Pérez Salud"
+    assert fila["profesional_psicologo"] == "Ps. García Mente"
+    assert fila["adherencia"] is None

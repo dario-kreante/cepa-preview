@@ -248,18 +248,19 @@ def test_excel_reproduce_la_tabla_y_respeta_el_filtro(as_coordinacion, db_sessio
     assert "odas-vencidas" in r.headers["content-disposition"]
     filas = list(load_workbook(io.BytesIO(r.content)).active.iter_rows(values_only=True))
     assert filas[0] == (
-        "Folio", "Nombre", "RUT", "Programa", "Región", "Comuna", "Fecha de atención",
-        "N° ODA/OPA", "Tipo", "Fecha inicio", "Fecha término", "Cobertura", "Estado de gestión",
+        "Folio", "Nombre", "RUT", "Programa", "Región", "Comuna", "Glosa de la prestación",
+        "Fecha de la prestación", "N° ODA/OPA", "Tipo", "Fecha inicio", "Fecha término",
+        "Cobertura", "Estado de gestión",
     )
     # QA-006: una fila por fecha de atención, cada una con la orden que la cubre.
     assert len(filas) == 3
-    por_fecha = {f[6].date(): f for f in filas[1:]}
+    por_fecha = {f[7].date(): f for f in filas[1:]}
     temprana, tardia = por_fecha[_d(-33)], por_fecha[_d(-25)]
     assert temprana[:6] == (a.folio, "Excel Ley Karin", "12345678-5", "Ley Karin", "Maule", "—")
     # El -33 lo cubren las dos órdenes; el -25, solo la 5002.
-    assert temprana[7:9] == ("5001 / 5002", "ODA / OPA")
-    assert tardia[7:11] == ("5002", "OPA", f"{_d(-35):%d-%m-%Y}", f"{_d(-20):%d-%m-%Y}")
-    assert (tardia[11], tardia[12]) == ("CUBRE", "Pendiente")
+    assert temprana[8:10] == ("5001 / 5002", "ODA / OPA")
+    assert tardia[8:12] == ("5002", "OPA", f"{_d(-35):%d-%m-%Y}", f"{_d(-20):%d-%m-%Y}")
+    assert (tardia[12], tardia[13]) == ("CUBRE", "Pendiente")
 
 
 def test_excel_celdas_sin_dato_llevan_guion(as_coordinacion, db_session):
@@ -269,7 +270,7 @@ def test_excel_celdas_sin_dato_llevan_guion(as_coordinacion, db_session):
     r = as_coordinacion.get("/api/v1/reportes/odas-vencidas/excel")
     filas = list(load_workbook(io.BytesIO(r.content)).active.iter_rows(values_only=True))
     fila = next(f for f in filas if f[1] == "Excel antiguo")
-    assert (fila[6], fila[8], fila[9]) == ("—", "—", "—")
+    assert (fila[7], fila[9], fila[10]) == ("—", "—", "—")
 
 
 # ── QA-006: listado por paciente ───────────────────────────────────────────────
@@ -414,7 +415,7 @@ def test_excel_neutraliza_formulas_en_el_texto(as_coordinacion, db_session):
     filas = list(load_workbook(io.BytesIO(r.content)).active.iter_rows(values_only=True))
     fila = next(f for f in filas if "HYPERLINK" in str(f[1]))
     assert fila[1].startswith("'=")
-    assert fila[7] == "'+1234"
+    assert fila[8] == "'+1234"
 
 
 def test_consultas_por_lotes_con_mas_de_un_lote(as_coordinacion, db_session, monkeypatch):
@@ -541,8 +542,35 @@ def test_excel_incluye_atendidos_sin_oda(as_coordinacion, db_session):
     assert r.status_code == 200
     ws = load_workbook(io.BytesIO(r.content)).active
     fila = next(row for row in ws.iter_rows(values_only=True) if row[1] == "Excel sin orden")
-    assert fila[7:11] == ("—", "—", "—", "—")
-    assert fila[6].date() == date(2026, 11, 2)
-    assert ws["G2"].number_format == "DD-MM-YYYY"
-    assert fila[11] == "SOLICITAR"
-    assert fila[12] == "—"
+    assert fila[8:12] == ("—", "—", "—", "—")
+    assert fila[7].date() == date(2026, 11, 2)
+    assert ws["H2"].number_format == "DD-MM-YYYY"
+    assert fila[12] == "SOLICITAR"
+    assert fila[13] == "—"
+
+
+def test_excel_glosa_y_fecha_de_la_prestacion_en_columnas_separadas(as_coordinacion, db_session):
+    """QA-005 (QA 25-11): glosa de la prestación (Ev. médica, Control médico…) y su fecha."""
+    from datetime import datetime, timezone
+
+    from app.models.salutem_copia import SalutemCita
+
+    ahora = datetime(2026, 11, 1, tzinfo=timezone.utc)
+    ing = _caso(db_session, nombre="Excel glosas")
+    db_session.add(SalutemCita(
+        cita_id=9_900_001, persona_id=1, fecha_cita=date(2026, 11, 3),
+        contenido={"prestaciones": [{"codigo": "1", "nombre": "Control médico"}]},
+        hash_contenido="h", visto_primera_vez=ahora, visto_ultima_vez=ahora, cambiado_en=ahora,
+    ))
+    db_session.add_all([
+        Cita(ingreso_id=ing.id, estado="realizada", fecha=date(2026, 11, 3), salutem_cita_id=9_900_001,
+             origen="SALUTEM"),
+        Cita(ingreso_id=ing.id, estado="realizada", fecha=date(2026, 11, 4), especialidad="Psicología"),
+    ])
+    db_session.commit()
+    r = as_coordinacion.get("/api/v1/reportes/odas-vencidas/excel")
+    ws = load_workbook(io.BytesIO(r.content)).active
+    filas = {row[7].date(): row for row in ws.iter_rows(min_row=2, values_only=True)
+             if row[1] == "Excel glosas"}
+    assert filas[date(2026, 11, 3)][6] == "Control médico"
+    assert filas[date(2026, 11, 4)][6] == "Psicología"
