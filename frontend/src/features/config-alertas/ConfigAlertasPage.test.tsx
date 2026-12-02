@@ -38,6 +38,7 @@ beforeEach(() => {
       return HttpResponse.json(CONFIG);
     }),
     http.get(`${BASE}/api/v1/config-alertas/festivos`, () => HttpResponse.json(FESTIVOS)),
+    http.get(`${BASE}/api/v1/config-alertas/destinatarios`, () => HttpResponse.json([])),
     http.post(`${BASE}/api/v1/config-alertas/festivos`, async ({ request }) => {
       postBody = await request.json();
       return HttpResponse.json({ id: 2, ...(postBody as object) }, { status: 201 });
@@ -178,5 +179,40 @@ describe("ConfigAlertasPage (COMP-2609-07)", () => {
 
     await user.click(screen.getByRole("button", { name: /Eliminar festivo 2026-09-18/i }));
     await waitFor(() => expect(borrado).toBe("1"));
+  });
+
+  it("COR-02: lista los destinatarios y agrega uno nuevo", async () => {
+    let creado: unknown = null;
+    const lista = [{ id: 1, tipo: "oda_por_vencer", nombre: "Gestora ODAS", correo: "odas@ejemplo.cl",
+                     ambito: "Todos los programas ISL", activo: true, actualizado_por: "coord" }];
+    server.use(
+      http.get(`${import.meta.env.VITE_API_BASE_URL}/api/v1/config-alertas/destinatarios`, () => HttpResponse.json(lista)),
+      http.post(`${import.meta.env.VITE_API_BASE_URL}/api/v1/config-alertas/destinatarios`, async ({ request }) => {
+        creado = await request.json();
+        return HttpResponse.json({ id: 2, ...(creado as object), actualizado_por: "coord" }, { status: 201 });
+      }),
+    );
+    tokenStore.setAccess(TOKENS.Coordinacion);
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter>
+          <AuthProvider>
+            <ConfigAlertasPage />
+          </AuthProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    const fila = await screen.findByTestId("destinatario-1");
+    expect(fila).toHaveTextContent("ODA por vencer");
+    expect(fila).toHaveTextContent("odas@ejemplo.cl");
+    const card = screen.getByTestId("destinatarios-alertas");
+    await userEvent.selectOptions(within(card).getByLabelText("Tipo de alerta"), "inasistencia");
+    await userEvent.type(within(card).getByLabelText("Nombre"), "Reemplazo");
+    await userEvent.type(within(card).getByLabelText("Correo"), "reemplazo@ejemplo.cl");
+    await userEvent.click(screen.getByTestId("btn-guardar-destinatario"));
+    await waitFor(() =>
+      expect(creado).toMatchObject({ tipo: "inasistencia", nombre: "Reemplazo", correo: "reemplazo@ejemplo.cl", activo: true }),
+    );
   });
 });

@@ -16,6 +16,7 @@ import { Label } from "@/components/ui/label";
 import { fmtDate } from "@/lib/utils";
 import { useAuth } from "@/lib/auth/AuthContext";
 import { tieneRol, type Rol } from "@/lib/rbac";
+import { DestinatariosCard } from "./DestinatariosCard";
 import {
   useConfigAlertas,
   useCrearFestivo,
@@ -66,6 +67,7 @@ export function ConfigAlertasPage() {
         </div>
       </div>
       <UmbralesCard />
+      <DestinatariosCard />
       <FestivosCard />
     </div>
   );

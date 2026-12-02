@@ -75,6 +75,7 @@ class ResultadoImportacion:
     errores: list[str] = field(default_factory=list)
 
 
+MAX_XML_PLANILLA = 20 * 1024 * 1024
 _CORREO = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
@@ -84,10 +85,17 @@ def importar_planilla(db: Session, contenido: bytes, actor: str, max_filas: int 
 
     from openpyxl import load_workbook
 
+    import zipfile
+
     try:
+        with zipfile.ZipFile(io.BytesIO(contenido)) as z:  # anti zip bomb: la planilla es pequeña
+            if sum(i.file_size for i in z.infolist()) > MAX_XML_PLANILLA:
+                raise ValueError("La planilla es demasiado grande una vez descomprimida.")
         wb = load_workbook(io.BytesIO(contenido), read_only=True, data_only=True)
         filas = [list(r) for r in islice(wb.worksheets[0].iter_rows(max_col=20, values_only=True), max_filas + 1)]
         wb.close()
+    except ValueError:
+        raise
     except Exception as exc:  # noqa: BLE001
         raise ValueError("No se pudo leer el Excel.") from exc
     if not filas:
