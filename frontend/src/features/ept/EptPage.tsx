@@ -46,6 +46,8 @@ import { NuevoCasoEptDialog, type IngresoOpcion } from "./NuevoCasoEptDialog";
 import { ProcesoEptPanel } from "./ProcesoEptPanel";
 import { PlazosEptPanel } from "./PlazosEptPanel";
 import { ContactosEptPanel } from "./ContactosEptPanel";
+import { CasosEptListado } from "./CasosEptListado";
+import { SeguimientoEptPanel } from "./SeguimientoEptPanel";
 import {
   esFactorRiesgoVigente,
   etiquetaFactorRiesgo,
@@ -207,6 +209,22 @@ function CasoDetail({ caso, canWrite, onEdit, onDelete }: CasoDetailProps) {
             <p>{caso.unidad_cargo_horario}</p>
           </div>
         )}
+        {caso.folio_ept && (
+          <div>
+            <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide">
+              Folio EPT
+            </p>
+            <p>{caso.folio_ept}</p>
+          </div>
+        )}
+        {caso.observaciones && (
+          <div className="col-span-full" data-testid="observaciones-caso-ept">
+            <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide">
+              Observaciones
+            </p>
+            <p className="whitespace-pre-wrap">{caso.observaciones}</p>
+          </div>
+        )}
       </div>
     </Card>
   );
@@ -328,6 +346,8 @@ function CasoPanel({ casoId, canWrite, onCasoUpdated, onCasoDeleted }: CasoPanel
     corresponde_ept: caso.corresponde_ept,
     razon_social: caso.razon_social ?? "",
     unidad_cargo_horario: caso.unidad_cargo_horario ?? "",
+    folio_ept: caso.folio_ept ?? "",
+    observaciones: caso.observaciones ?? "",
   };
 
   return (
@@ -338,6 +358,7 @@ function CasoPanel({ casoId, canWrite, onCasoUpdated, onCasoDeleted }: CasoPanel
         onEdit={() => setEditOpen(true)}
         onDelete={() => setDeleteOpen(true)}
       />
+      <SeguimientoEptPanel caso={caso} canWrite={canWrite} />
       <ProcesoEptPanel casoId={casoId} canWrite={canWrite} />
       <PlazosEptPanel casoId={casoId} canWrite={canWrite} />
       <ContactosEptPanel casoId={casoId} canWrite={canWrite} />
@@ -544,15 +565,16 @@ export function EptPage() {
           </div>
         </div>
 
-        {/* Initial empty state */}
-        {!hasSearched && !isFetching && casoId === null && (
-          <div className="rounded-lg border border-dashed border-border bg-muted/20 px-6 py-12 text-center">
-            <Briefcase className="mx-auto mb-3 size-8 text-muted-foreground/50" />
-            <p className="text-[13.5px] text-muted-foreground">
-              Busca por folio, RUT o nombre para ver las EPT del paciente (una por folio) o
-              crear una nueva.
+        {/* Q-023c / Q-023d: sin búsqueda se ven los casos activos (o los del mes). */}
+        {!hasSearched && !isFetching && (
+          <>
+            <p className="text-[12.5px] text-muted-foreground px-0.5 flex items-center gap-1.5">
+              <Briefcase className="size-3.5" />
+              Busca por folio, RUT o nombre para ver las EPT del paciente (una por folio) o crear
+              una nueva.
             </p>
-          </div>
+            <CasosEptListado casoAbierto={casoId} onAbrir={setCasoId} />
+          </>
         )}
 
         {isFetching && (

@@ -242,3 +242,23 @@ export async function actualizarPlazos(
     throw new Error(mensajeDelBackend(error, "No se pudieron actualizar los plazos EPT"));
   return data;
 }
+
+export type EntrevistasMesRead = components["schemas"]["EntrevistasMesRead"];
+
+/** GET /api/v1/casos-ept?estado=abierto — casos activos de todos los pacientes (Q-023c). */
+export async function listarCasosActivos(): Promise<CasoEptResumenRead[]> {
+  const { data, error } = await api.GET("/api/v1/casos-ept", {
+    params: { query: { estado: "abierto" } },
+  });
+  if (error || !data) throw new Error(mensajeDelBackend(error, "No se pudieron cargar los casos EPT"));
+  return data;
+}
+
+/** GET /api/v1/casos-ept/entrevistas-mes?mes=AAAA-MM — casos con entrevistas en el mes (Q-023d). */
+export async function entrevistasDelMes(mes: string): Promise<EntrevistasMesRead> {
+  const { data, error } = await api.GET("/api/v1/casos-ept/entrevistas-mes", {
+    params: { query: { mes } },
+  });
+  if (error || !data) throw new Error(mensajeDelBackend(error, "No se pudieron cargar las entrevistas del mes"));
+  return data;
+}

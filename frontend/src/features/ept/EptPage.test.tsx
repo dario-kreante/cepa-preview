@@ -88,6 +88,9 @@ const MOCK_CASO: import("./api").CasoEptRead = {
   estado: "abierto",
   razon_social: "Empresa S.A.",
   unidad_cargo_horario: "Bodega · Operario",
+  aplica_portal_efectivo: true,
+  portal_peritaje_habilitado: false,
+  fechas_entrevista: [],
   created_at: "2026-01-20T10:00:00Z",
   updated_at: "2026-01-20T10:00:00Z",
 };
@@ -100,6 +103,7 @@ const MOCK_RESUMEN: import("./api").CasoEptResumenRead = {
   plazo_informe_ept: "2026-01-30",
   plazo_portal_isl: "2026-02-03",
   fecha_envio: null,
+  num_entrevistas: 0,
 };
 
 // ── Helper: set up paciente search + vista360 + POST mocks ───────────────────

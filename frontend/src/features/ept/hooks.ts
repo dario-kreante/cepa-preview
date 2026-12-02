@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   actualizarCaso,
+  entrevistasDelMes,
+  listarCasosActivos,
   actualizarPlazos,
   actualizarProceso,
   agregarContacto,
@@ -78,6 +80,7 @@ function refrescarTrasGuardar(qc: ReturnType<typeof useQueryClient>, casoId: num
   return Promise.all([
     qc.invalidateQueries({ queryKey: parte ? ["ept", casoId, parte] : ["ept", casoId] }),
     qc.invalidateQueries({ queryKey: ["ept", "paciente"] }),
+    qc.invalidateQueries({ queryKey: ["ept", "listado"] }),
     qc.invalidateQueries({ queryKey: ["alertas"] }),
   ]);
 }
@@ -186,5 +189,19 @@ export function useActualizarPlazos() {
     mutationFn: ({ casoId, body }: { casoId: number; body: PlazoEptUpdate }) =>
       actualizarPlazos(casoId, body),
     onSuccess: (_data, { casoId }) => refrescarTrasGuardar(qc, casoId, "plazos"),
+  });
+}
+
+/** Casos EPT activos de todos los pacientes (Q-023c). */
+export function useCasosActivos() {
+  return useQuery({ queryKey: ["ept", "listado", "activos"], queryFn: listarCasosActivos });
+}
+
+/** Casos con entrevistas en el mes y total por epetista (Q-023d). Solo con mes «AAAA-MM». */
+export function useEntrevistasMes(mes: string) {
+  return useQuery({
+    queryKey: ["ept", "listado", "mes", mes],
+    queryFn: () => entrevistasDelMes(mes),
+    enabled: /^\d{4}-\d{2}$/.test(mes),
   });
 }

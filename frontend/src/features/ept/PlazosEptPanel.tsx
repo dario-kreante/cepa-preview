@@ -13,7 +13,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { fmtDate } from "@/lib/utils";
-import { usePlazos } from "./hooks";
+import { useCaso, usePlazos } from "./hooks";
 import { PlazosEptDialog } from "./PlazosEptDialog";
 import type { EstadoCumplimiento, PlazoEptRead } from "./api";
 
@@ -86,10 +86,13 @@ function PlazosView({
   plazos,
   canWrite,
   onEdit,
+  aplicaPortal = true,
 }: {
   plazos: PlazoEptRead;
   canWrite: boolean;
   onEdit: () => void;
+  /** Q-023g: con «Aplica portal = No» no hay plazo de portal. */
+  aplicaPortal?: boolean;
 }) {
   return (
     <Card className="p-5 space-y-4">
@@ -118,7 +121,11 @@ function PlazosView({
         <FieldRow
           label="Plazo portal ISL"
           value={
-            plazos.plazo_portal_isl ? fmtDate(plazos.plazo_portal_isl) : "—"
+            !aplicaPortal
+              ? "No aplica portal"
+              : plazos.plazo_portal_isl
+                ? fmtDate(plazos.plazo_portal_isl)
+                : "—"
           }
         />
         <FieldRow
@@ -150,6 +157,7 @@ function PlazosView({
 
 export function PlazosEptPanel({ casoId, canWrite }: Props) {
   const { data, isLoading, isError, error } = usePlazos(casoId);
+  const { data: caso } = useCaso(casoId);
   const [dialogOpen, setDialogOpen] = useState(false);
 
   if (isLoading) {
@@ -209,6 +217,7 @@ export function PlazosEptPanel({ casoId, canWrite }: Props) {
         plazos={data}
         canWrite={canWrite}
         onEdit={() => setDialogOpen(true)}
+        aplicaPortal={caso?.aplica_portal_efectivo ?? true}
       />
       <PlazosEptDialog
         casoId={casoId}
