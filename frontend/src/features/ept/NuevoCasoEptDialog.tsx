@@ -90,6 +90,8 @@ const DEFAULT_VALUES: DefaultValues<CasoEptForm> = {
   corresponde_ept: true,
   razon_social: "",
   unidad_cargo_horario: "",
+  folio_ept: "",
+  observaciones: "",
 };
 
 export function NuevoCasoEptDialog({
@@ -178,6 +180,8 @@ export function NuevoCasoEptDialog({
             corresponde_ept: values.corresponde_ept,
             razon_social: values.razon_social || null,
             unidad_cargo_horario: values.unidad_cargo_horario || null,
+            folio_ept: values.folio_ept || null,
+            observaciones: values.observaciones ?? "",
           },
         });
         toast.success("Caso EPT actualizado");
@@ -200,6 +204,8 @@ export function NuevoCasoEptDialog({
           corresponde_ept: values.corresponde_ept,
           razon_social: values.razon_social || null,
           unidad_cargo_horario: values.unidad_cargo_horario || null,
+          folio_ept: values.folio_ept || null,
+          observaciones: values.observaciones || null,
         });
         toast.success("Caso EPT creado");
       }
@@ -393,6 +399,28 @@ export function NuevoCasoEptDialog({
               <p className="col-span-2 text-[11.5px] text-destructive">
                 {errors.factor_adicional_2.message}
               </p>
+            )}
+          </div>
+
+          {/* Q-023f: observaciones junto a nombre y factores de riesgo */}
+          <div>
+            <Label htmlFor="observaciones">
+              Observaciones (agentes hostiles, informantes…)
+            </Label>
+            <textarea
+              id="observaciones"
+              rows={3}
+              className="w-full rounded-md border px-3 py-2 text-[13px] bg-card focus:outline-none focus:ring-2 focus:ring-ring"
+              data-testid="input-observaciones-ept"
+              {...register("observaciones")}
+            />
+          </div>
+
+          <div>
+            <Label htmlFor="folio_ept">Folio EPT (opcional)</Label>
+            <Input id="folio_ept" className="h-9 text-[13px]" {...register("folio_ept")} />
+            {errors.folio_ept && (
+              <p className="text-[11.5px] text-destructive">{errors.folio_ept.message}</p>
             )}
           </div>
 

@@ -76,3 +76,19 @@ class EstadoCumplimiento(str, Enum):
     POR_VENCER = "por_vencer"
     VENCIDO = "vencido"
     CUMPLIDO = "cumplido"
+
+
+# QA-014 (QA 25-11): el portal de peritaje solo se habilita en estas regiones; en las demás
+# el caso dice «No aplica» salvo que se marque a mano (Q-023g).
+REGIONES_CON_PORTAL = frozenset({"biobio", "araucania"})
+
+
+def region_con_portal(region: str | None) -> bool:
+    """True si la región (escrita como sea: «La Araucanía», «Región del Biobío») tiene portal."""
+    if not region:
+        return False
+    import unicodedata
+
+    base = unicodedata.normalize("NFD", region)
+    clave = "".join(c for c in base if unicodedata.category(c) != "Mn").casefold()
+    return any(r in clave for r in REGIONES_CON_PORTAL)

@@ -359,6 +359,8 @@ def _construir_hitos_ept(
             continue
         usuario_id = _resolver_usuario(caso.ingreso_id, db)
         informe, isl = plazo_ept.plazo_informe_ept, plazo_ept.plazo_portal_isl
+        if not caso.aplica_portal_efectivo:  # Q-023g: sin portal no hay alerta de portal
+            isl = None
         rango = {"desde": informe, "hasta": isl} if informe and isl and informe < isl else {}
         for campo_date, tipo, ventana in [
             (informe, TipoAlerta.PLAZO_EPT.value, v_ept),
@@ -704,7 +706,7 @@ def sincronizar_alertas_caso_ept(
             None if enviado else plazo.plazo_informe_ept
         )
         vigentes[("ept", plazo.id, TipoAlerta.PLAZO_ISL.value)] = (
-            None if enviado else plazo.plazo_portal_isl
+            None if enviado or not caso.aplica_portal_efectivo else plazo.plazo_portal_isl
         )
     condiciones = [
         (AlertaNotif.caso_tipo == ct) & (AlertaNotif.caso_id == cid) & (AlertaNotif.tipo == t)

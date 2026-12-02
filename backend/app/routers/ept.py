@@ -14,7 +14,10 @@ from app.audit.service import record_audit
 from app.auth.deps import get_current_user, require_role
 from app.db.session import get_db
 from app.models.ept import PlazoEpt, ProcesoEpt
+from app.domain.enums_ept import EstadoEpt
 from app.schemas.ept import (
+    EntrevistasEpetista,
+    EntrevistasMesRead,
     CasoEptCreate,
     CasoEptRead,
     CasoEptResumenRead,
@@ -37,6 +40,7 @@ from app.services.ept import (
     agregar_contacto_ept,
     listar_contactos_ept,
     obtener_contacto_ept_o_404,
+    listar_casos_ept,
     crear_caso_ept,
     crear_plazo_ept,
     crear_proceso_ept,
@@ -88,12 +92,40 @@ def crear(
     response_model=list[CasoEptResumenRead],
     dependencies=[Depends(_reader)],
 )
-def listar_por_paciente(
-    paciente_id: int = Query(..., description="Paciente cuyos casos EPT se listan"),
+def listar(
+    paciente_id: int | None = Query(None, description="Paciente cuyos casos EPT se listan"),
+    estado: EstadoEpt | None = Query(None, description="Sin paciente: filtra por estado (Q-023c)"),
     db: Session = Depends(get_db),
 ) -> list[CasoEptResumenRead]:
-    """Casos EPT de todos los ingresos del paciente, con folio y plazos (QA-009)."""
-    return listar_casos_ept_por_paciente(db, paciente_id)
+    """Casos EPT de todos los ingresos del paciente, con folio y plazos (QA-009). Sin
+    paciente, los de todos los pacientes; con ``estado=abierto``, los activos (Q-023c)."""
+    if paciente_id is not None:
+        return listar_casos_ept_por_paciente(db, paciente_id)
+    return listar_casos_ept(db, estado=estado.value if estado else None)
+
+
+@router.get(
+    "/entrevistas-mes",
+    response_model=EntrevistasMesRead,
+    dependencies=[Depends(_reader)],
+)
+def entrevistas_del_mes(
+    mes: str = Query(..., pattern=r"^\d{4}-(0[1-9]|1[0-2])$", description="AAAA-MM"),
+    db: Session = Depends(get_db),
+) -> EntrevistasMesRead:
+    """Q-023d: casos con entrevistas en el mes y el total de entrevistas por epetista."""
+    anio, m = (int(x) for x in mes.split("-"))
+    casos = listar_casos_ept(db, mes=(anio, m))
+    totales: dict[str, list[int]] = {}
+    for c in casos:
+        par = totales.setdefault(c["eista"], [0, 0])
+        par[0] += 1
+        par[1] += c["entrevistas_mes"]
+    por_epetista = [
+        EntrevistasEpetista(eista=e, casos=n, entrevistas=t)
+        for e, (n, t) in sorted(totales.items(), key=lambda kv: (-kv[1][1], kv[0]))
+    ]
+    return EntrevistasMesRead(mes=mes, casos=casos, por_epetista=por_epetista)
 
 
 @router.get(

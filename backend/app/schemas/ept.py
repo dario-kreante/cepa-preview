@@ -2,7 +2,7 @@
 
 from datetime import date, datetime
 
-from pydantic import BaseModel, ConfigDict, EmailStr, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
 from app.domain.enums_ept import (
     EstadoCumplimiento,
@@ -52,6 +52,15 @@ class CasoEptCreate(BaseModel):
     factor_riesgo: FactorRiesgo
     factores_adicionales: list[FactorRiesgo] = []
     corresponde_ept: bool = True
+    # QA 25-11 (QA-014, Q-023e, Q-023f, Q-023g)
+    folio_ept: str | None = Field(None, max_length=40)
+    observaciones: str | None = None
+    informe_realizado: bool | None = None
+    aplica_portal: bool | None = None
+    portal_peritaje: bool | None = None
+    obstaculizaciones: str | None = None
+    # Lista completa de fechas de entrevista: [] las borra; ausente no las toca.
+    fechas_entrevista: list[date] | None = None
     # datos empleador (opcionales; al menos razon_social recomendada)
     razon_social: str | None = None
     unidad_cargo_horario: str | None = None
@@ -90,6 +99,15 @@ class CasoEptUpdate(BaseModel):
     estado: EstadoEpt | None = None
     razon_social: str | None = None
     unidad_cargo_horario: str | None = None
+    # QA 25-11 (QA-014, Q-023e, Q-023f, Q-023g)
+    folio_ept: str | None = Field(None, max_length=40)
+    observaciones: str | None = None
+    informe_realizado: bool | None = None
+    aplica_portal: bool | None = None
+    portal_peritaje: bool | None = None
+    obstaculizaciones: str | None = None
+    # Lista completa de fechas de entrevista: [] las borra; ausente no las toca.
+    fechas_entrevista: list[date] | None = None
 
     @field_validator("rut_trabajador")
     @classmethod
@@ -128,6 +146,15 @@ class CasoEptRead(BaseModel):
     estado: EstadoEpt
     razon_social: str | None
     unidad_cargo_horario: str | None
+    folio_ept: str | None = None
+    observaciones: str | None = None
+    informe_realizado: bool | None = None
+    aplica_portal: bool | None = None
+    aplica_portal_efectivo: bool = True
+    portal_peritaje_habilitado: bool = False
+    portal_peritaje: bool | None = None
+    obstaculizaciones: str | None = None
+    fechas_entrevista: list[date] = []
     created_at: datetime
     updated_at: datetime
 
@@ -149,6 +176,25 @@ class CasoEptResumenRead(CasoEptRead):
     plazo_informe_ept: date | None = None
     plazo_portal_isl: date | None = None
     fecha_envio: date | None = None
+    num_entrevistas: int = 0
+    # Solo en el listado por mes (Q-023d): entrevistas del caso en ese mes.
+    entrevistas_mes: int | None = None
+
+
+class EntrevistasEpetista(BaseModel):
+    """Total de entrevistas de un epetista en el mes (para facturar, Q-023d)."""
+
+    eista: str
+    casos: int
+    entrevistas: int
+
+
+class EntrevistasMesRead(BaseModel):
+    """GET /casos-ept/entrevistas-mes: casos con entrevistas en el mes y totales por epetista."""
+
+    mes: str
+    casos: list[CasoEptResumenRead]
+    por_epetista: list[EntrevistasEpetista]
 
 
 # ──────────────────────────────

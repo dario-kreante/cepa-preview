@@ -136,6 +136,10 @@ export const casoEptSchema = z.object({
   razon_social: z.string().trim().optional(),
 
   unidad_cargo_horario: z.string().trim().optional(),
+
+  // QA 25-11: folio de la solicitud EPT (QA-014) y observaciones (Q-023f).
+  folio_ept: z.string().trim().max(40, "Máximo 40 caracteres").optional(),
+  observaciones: z.string().trim().optional(),
 }).superRefine((v, ctx) => {
   const elegidos = [v.factor_riesgo, v.factor_adicional_1, v.factor_adicional_2].filter(Boolean);
   if (new Set(elegidos).size !== elegidos.length) {

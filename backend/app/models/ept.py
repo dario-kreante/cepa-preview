@@ -63,6 +63,15 @@ class CasoEpt(Base):
     # datos del empleador
     razon_social: Mapped[str | None] = mapped_column(String(160), nullable=True)
     unidad_cargo_horario: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    # QA 25-11 (QA-014, Q-023f, Q-023g; migración 1590).
+    folio_ept: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    observaciones: Mapped[str | None] = mapped_column(Text, nullable=True)
+    informe_realizado: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    # Q-023g: None = Sí (los casos anteriores conservan su plazo de portal).
+    aplica_portal: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    # QA-014: solo en Biobío y La Araucanía (ver portal_peritaje_habilitado).
+    portal_peritaje: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    obstaculizaciones: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, nullable=False
     )
@@ -79,6 +88,25 @@ class CasoEpt(Base):
     plazo: Mapped["PlazoEpt | None"] = relationship(
         back_populates="caso_ept", uselist=False, cascade="all, delete-orphan"
     )
+    entrevistas: Mapped[list["EntrevistaEpt"]] = relationship(
+        back_populates="caso_ept", cascade="all, delete-orphan", order_by="EntrevistaEpt.fecha"
+    )
+
+    @property
+    def fechas_entrevista(self) -> list[date]:
+        return [e.fecha for e in self.entrevistas]
+
+    @property
+    def aplica_portal_efectivo(self) -> bool:
+        """Q-023g: plazo y alerta del portal ISL. Sin marcar = Sí (comportamiento previo)."""
+        return self.aplica_portal is not False
+
+    @property
+    def portal_peritaje_habilitado(self) -> bool:
+        """QA-014: «Portal peritaje» solo en Biobío y La Araucanía; en otras, «No aplica»."""
+        from app.domain.enums_ept import region_con_portal
+
+        return region_con_portal(self.region_trabajador)
 
 
 class ContactoEpt(Base):
@@ -169,3 +197,24 @@ class PlazoEpt(Base):
     )
 
     caso_ept: Mapped[CasoEpt] = relationship(back_populates="plazo")
+
+
+class EntrevistaEpt(Base):
+    """Una entrevista del proceso EPT, con su fecha (Q-023e, QA 25-11; migración 1590).
+
+    El N° de entrevistas del caso es la cantidad de filas (si hay); sirve además para
+    filtrar los casos por mes y facturar por epetista (Q-023d).
+    """
+
+    __tablename__ = "entrevista_ept"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=False), primary_key=True)
+    caso_ept_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("caso_ept.id"), nullable=False, index=True
+    )
+    fecha: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, nullable=False
+    )
+
+    caso_ept: Mapped[CasoEpt] = relationship(back_populates="entrevistas")
