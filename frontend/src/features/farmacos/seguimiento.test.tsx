@@ -20,6 +20,7 @@ import { server } from "@/test/msw/server";
 import { AuthProvider } from "@/lib/auth/AuthContext";
 import { tokenStore } from "@/lib/tokenStore";
 import { FarmacosPage } from "./FarmacosPage";
+import { SeguimientoPanel } from "./SeguimientoPanel";
 import type { RegistroFarmacologicoRead, SeguimTratamientoRead } from "./api";
 
 const BASE = import.meta.env.VITE_API_BASE_URL;
@@ -83,6 +84,7 @@ const MOCK_SEGUIMIENTO: SeguimTratamientoRead = {
   cambio_esquema: false,
   detalle_cambio: null,
   observaciones: "Primera revisión sin cambios",
+  anulado: false,
   created_at: "2026-06-01T00:00:00Z",
   updated_at: "2026-06-01T00:00:00Z",
 };
@@ -95,6 +97,7 @@ const MOCK_SEGUIMIENTO_CON_FLAGS: SeguimTratamientoRead = {
   cambio_esquema: true,
   detalle_cambio: "Cambiar a monoterapia",
   observaciones: null,
+  anulado: false,
   created_at: "2026-06-10T00:00:00Z",
   updated_at: "2026-06-10T00:00:00Z",
 };
@@ -739,5 +742,48 @@ describe("RBAC — Auditor no ve acciones de escritura", () => {
 
     // Suppress unused warning
     void user;
+  });
+
+  it("corrige y anula un seguimiento (Q-021)", async () => {
+    let editado: unknown = null;
+    let anulado = 0;
+    server.use(
+      http.get(`${BASE}/api/v1/registro-farmacologico/:id/seguimiento`, () =>
+        HttpResponse.json([
+          { id: 5, registro_id: 1, disminucion_farmacos: false, plan_disminucion: null,
+            cambio_esquema: false, detalle_cambio: null, observaciones: "Estable", anulado: false,
+            created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z" },
+        ]),
+      ),
+      http.patch(`${BASE}/api/v1/registro-farmacologico/:id/seguimiento/:seg`, async ({ request }) => {
+        editado = await request.json();
+        return HttpResponse.json({});
+      }),
+      http.post(`${BASE}/api/v1/registro-farmacologico/:id/seguimiento/:seg/anular`, ({ params }) => {
+        anulado = Number(params.seg);
+        return HttpResponse.json({});
+      }),
+    );
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    tokenStore.setAccess(WRITER_TOKEN);
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter>
+          <AuthProvider>
+            <SeguimientoPanel ingresoId={10} registro={MOCK_REGISTRO} canWrite />
+          </AuthProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await screen.findByText("Estable");
+    await userEvent.click(screen.getByLabelText("Editar seguimiento"));
+    const obs = await screen.findByDisplayValue("Estable");
+    await userEvent.clear(obs);
+    await userEvent.type(obs, "Estable, sin efectos adversos");
+    await userEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+    await waitFor(() => expect(editado).toMatchObject({ observaciones: "Estable, sin efectos adversos" }));
+    await userEvent.click(screen.getByLabelText("Anular seguimiento"));
+    await waitFor(() => expect(anulado).toBe(5));
   });
 });

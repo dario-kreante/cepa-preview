@@ -27,7 +27,7 @@ import {
   FRECUENCIA_VALUES,
   FRECUENCIA_LABELS,
 } from "./indicacionSchema";
-import { useAgregarIndicacion } from "./hooks";
+import { useAgregarIndicacion, useEditarIndicacion } from "./hooks";
 
 interface Props {
   ingresoId: number;
@@ -35,6 +35,8 @@ interface Props {
   onOpenChange: (open: boolean) => void;
   /** Precarga el formulario (p. ej. con un fármaco leído de SALUTEM). */
   valoresIniciales?: Partial<IndicacionForm>;
+  /** Q-020: con un id, el diálogo corrige esa indicación en vez de agregar una. */
+  indicacionId?: number;
 }
 
 const VACIO: IndicacionForm = {
@@ -49,8 +51,11 @@ export function AgregarIndicacionDialog({
   open,
   onOpenChange,
   valoresIniciales,
+  indicacionId,
 }: Props) {
   const agregarMutation = useAgregarIndicacion(ingresoId);
+  const editarMutation = useEditarIndicacion(ingresoId);
+  const edicion = indicacionId != null;
 
   const {
     register,
@@ -78,13 +83,19 @@ export function AgregarIndicacionDialog({
 
   async function onSubmit(values: IndicacionForm) {
     try {
-      await agregarMutation.mutateAsync({
+      const body = {
         medicamento: values.medicamento,
         dosis: values.dosis,
         frecuencia: values.frecuencia,
         extra_sistema: values.extra_sistema,
-      });
-      toast.success("Indicación agregada al esquema");
+      };
+      if (edicion) {
+        await editarMutation.mutateAsync({ id: indicacionId, body });
+        toast.success("Indicación corregida");
+      } else {
+        await agregarMutation.mutateAsync(body);
+        toast.success("Indicación agregada al esquema");
+      }
       onOpenChange(false);
     } catch (err) {
       const msg =
@@ -97,9 +108,11 @@ export function AgregarIndicacionDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>Agregar indicación</DialogTitle>
+          <DialogTitle>{edicion ? "Editar indicación" : "Agregar indicación"}</DialogTitle>
           <p className="text-[12.5px] text-muted-foreground">
-            La indicación se agregará al esquema farmacológico del ingreso.
+            {edicion
+              ? "Corrige los datos de la indicación (por ejemplo, un error de digitación)."
+              : "La indicación se agregará al esquema farmacológico del ingreso."}
           </p>
         </DialogHeader>
 
@@ -182,7 +195,7 @@ export function AgregarIndicacionDialog({
               Cancelar
             </Button>
             <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting ? "Agregando…" : "Agregar indicación"}
+              {isSubmitting ? "Guardando…" : edicion ? "Guardar cambios" : "Agregar indicación"}
             </Button>
           </DialogFooter>
         </form>

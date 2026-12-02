@@ -5,7 +5,7 @@
  */
 import { useState } from "react";
 import { toast } from "sonner";
-import { Download, FileText } from "lucide-react";
+import { Download, FileText, Upload } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -13,11 +13,72 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { fmtDate } from "@/lib/utils";
 import {
+  useCargarPlanillaRetiros,
   useDescargarExternalizadoExcel,
   useReporteExternalizado,
   type ClasificacionFarmaco,
+  type EstadoRetiro,
   type FiltroExternalizado,
 } from "./externalizadoApi";
+
+const VARIANTE_RETIRO: Record<EstadoRetiro, "success" | "warning" | "destructive"> = {
+  Retirado: "success",
+  "Retiro parcial": "warning",
+  "No retirado": "destructive",
+};
+
+/**
+ * QA-013: carga de la planilla de Externalizado del mes (RUT, paciente, medicamento,
+ * cantidad, fecha de retiro). Reemplaza la del mismo mes.
+ */
+function CargaPlanillaRetiros({ onCargada }: { onCargada: () => void }) {
+  const [mes, setMes] = useState("");
+  const [archivo, setArchivo] = useState<File | null>(null);
+  const carga = useCargarPlanillaRetiros();
+
+  async function cargar() {
+    if (!archivo || !mes) return;
+    try {
+      const r = await carga.mutateAsync({ file: archivo, mes });
+      toast.success(
+        `Planilla de ${r.mes} cargada: ${r.filas_guardadas} filas` +
+          (r.errores.length ? ` (${r.errores.length} con problemas)` : ""),
+      );
+      if (r.errores.length) toast.warning(r.errores.slice(0, 3).join(" "));
+      onCargada();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "No se pudo cargar la planilla");
+    }
+  }
+
+  return (
+    <div className="mt-3 flex flex-wrap items-end gap-3 border-t pt-3" data-testid="carga-retiros">
+      <div>
+        <Label htmlFor="ret-mes">Mes de la planilla</Label>
+        <Input id="ret-mes" type="month" value={mes} onChange={(e) => setMes(e.target.value)} className="h-9 w-[170px]" />
+      </div>
+      <div>
+        <Label htmlFor="ret-archivo">Planilla Externalizado (.xlsx o .csv)</Label>
+        <Input
+          id="ret-archivo"
+          type="file"
+          accept=".xlsx,.csv"
+          onChange={(e) => setArchivo(e.target.files?.[0] ?? null)}
+          className="h-9"
+        />
+      </div>
+      <Button size="sm" variant="outline" onClick={() => void cargar()} disabled={!mes || !archivo || carga.isPending} data-testid="btn-cargar-retiros">
+        <Upload className="size-3.5" />
+        {carga.isPending ? "Cargando…" : "Cargar planilla del mes"}
+      </Button>
+      <p className="basis-full max-w-3xl text-[12px] text-muted-foreground">
+        Columnas: RUT, paciente, medicamento, cantidad y fecha de retiro (opcional: cantidad
+        indicada). Se cruza por RUT y medicamento con los fármacos registrados ese mes: cada uno
+        queda como Retirado, No retirado o Retiro parcial. Subir de nuevo el mismo mes la reemplaza.
+      </p>
+    </div>
+  );
+}
 
 const SIN_DATO = "—";
 
@@ -119,6 +180,7 @@ export function ExternalizadoReporte({
             {excel.isPending ? "Descargando…" : "Descargar Excel"}
           </Button>
         </div>
+        <CargaPlanillaRetiros onCargada={() => listo && m.data && void generar()} />
         {rangoInvalido && (
           <p className="mt-2 text-[12px] text-destructive">
             La fecha desde no puede ser posterior a la fecha hasta.
@@ -155,7 +217,7 @@ export function ExternalizadoReporte({
               <table className="w-full text-sm">
                 <thead>
                   <tr className="bg-muted/30 border-b">
-                    {["Fecha", "Paciente", "RUT", "Folio", "Origen", "Fármaco", "Código SAP", "Clasificación", "Detalle"].map(
+                    {["Fecha", "Paciente", "RUT", "Folio", "Origen", "Fármaco", "Código SAP", "Clasificación", "Retiro", "Detalle"].map(
                       (h) => (
                         <th
                           key={h}
@@ -182,6 +244,18 @@ export function ExternalizadoReporte({
                       <td className="px-3 py-2 font-mono">{it.codigo_sap ?? SIN_DATO}</td>
                       <td className="px-3 py-2">
                         <Badge variant={VARIANTE[it.clasificacion]}>{it.clasificacion}</Badge>
+                      </td>
+                      <td className="px-3 py-2" data-testid="celda-retiro">
+                        {it.retiro ? (
+                          <>
+                            <Badge variant={VARIANTE_RETIRO[it.retiro]}>{it.retiro}</Badge>
+                            {it.retiro_detalle && (
+                              <div className="text-[11.5px] text-muted-foreground mt-0.5">{it.retiro_detalle}</div>
+                            )}
+                          </>
+                        ) : (
+                          <span className="text-[11.5px] text-muted-foreground">Sin planilla</span>
+                        )}
                       </td>
                       <td className="px-3 py-2 text-muted-foreground">
                         <div>{it.detalle}</div>

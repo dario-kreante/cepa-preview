@@ -20,16 +20,20 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { seguimientoSchema, type SeguimientoForm } from "./seguimientoSchema";
-import { useCrearSeguimiento } from "./hooks";
+import { useCrearSeguimiento, useEditarSeguimiento } from "./hooks";
+import type { SeguimTratamientoRead } from "./api";
 
 interface Props {
   ingresoId: number;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Q-021: con un seguimiento, el diálogo lo corrige en vez de crear uno nuevo. */
+  seguimiento?: SeguimTratamientoRead;
 }
 
-export function NuevoSeguimientoDialog({ ingresoId, open, onOpenChange }: Props) {
+export function NuevoSeguimientoDialog({ ingresoId, open, onOpenChange, seguimiento }: Props) {
   const crearMutation = useCrearSeguimiento(ingresoId);
+  const editarMutation = useEditarSeguimiento(ingresoId);
 
   const {
     register,
@@ -52,9 +56,17 @@ export function NuevoSeguimientoDialog({ ingresoId, open, onOpenChange }: Props)
   const disminucion = watch("disminucion_farmacos");
   const cambioEsquema = watch("cambio_esquema");
 
-  // Reset form when dialog closes
+  // Al abrir en edición parte del seguimiento; al cerrar queda vacío.
   useEffect(() => {
-    if (!open) {
+    if (open && seguimiento) {
+      reset({
+        disminucion_farmacos: seguimiento.disminucion_farmacos,
+        plan_disminucion: seguimiento.plan_disminucion ?? "",
+        cambio_esquema: seguimiento.cambio_esquema,
+        detalle_cambio: seguimiento.detalle_cambio ?? "",
+        observaciones: seguimiento.observaciones ?? "",
+      });
+    } else if (!open) {
       reset({
         disminucion_farmacos: false,
         plan_disminucion: "",
@@ -63,18 +75,24 @@ export function NuevoSeguimientoDialog({ ingresoId, open, onOpenChange }: Props)
         observaciones: "",
       });
     }
-  }, [open, reset]);
+  }, [open, reset, seguimiento]);
 
   async function onSubmit(values: SeguimientoForm) {
     try {
-      await crearMutation.mutateAsync({
+      const body = {
         disminucion_farmacos: values.disminucion_farmacos,
         plan_disminucion: values.disminucion_farmacos ? (values.plan_disminucion?.trim() || null) : null,
         cambio_esquema: values.cambio_esquema,
         detalle_cambio: values.cambio_esquema ? (values.detalle_cambio?.trim() || null) : null,
         observaciones: values.observaciones?.trim() || null,
-      });
-      toast.success("Seguimiento registrado");
+      };
+      if (seguimiento) {
+        await editarMutation.mutateAsync({ id: seguimiento.id, body });
+        toast.success("Seguimiento corregido");
+      } else {
+        await crearMutation.mutateAsync(body);
+        toast.success("Seguimiento registrado");
+      }
       onOpenChange(false);
     } catch (err) {
       const msg =
@@ -87,7 +105,7 @@ export function NuevoSeguimientoDialog({ ingresoId, open, onOpenChange }: Props)
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>Nuevo seguimiento de tratamiento</DialogTitle>
+          <DialogTitle>{seguimiento ? "Editar seguimiento de tratamiento" : "Nuevo seguimiento de tratamiento"}</DialogTitle>
           <p className="text-[12.5px] text-muted-foreground">
             Registra el estado del tratamiento farmacológico del ingreso.
           </p>
@@ -202,7 +220,7 @@ export function NuevoSeguimientoDialog({ ingresoId, open, onOpenChange }: Props)
               Cancelar
             </Button>
             <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting ? "Guardando…" : "Guardar seguimiento"}
+              {isSubmitting ? "Guardando…" : seguimiento ? "Guardar cambios" : "Guardar seguimiento"}
             </Button>
           </DialogFooter>
         </form>

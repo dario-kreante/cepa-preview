@@ -26,16 +26,20 @@ import {
   ESTADO_VALUES,
   ESTADO_LABELS,
 } from "./registroSchema";
-import { useCrearRegistro } from "./hooks";
+import { useActualizarRegistro, useCrearRegistro } from "./hooks";
+import type { RegistroFarmacologicoRead } from "./api";
 
 interface Props {
   ingresoId: number;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Q-020: con el registro, el diálogo lo corrige (PATCH) en vez de crearlo. */
+  registro?: RegistroFarmacologicoRead;
 }
 
-export function CrearRegistroDialog({ ingresoId, open, onOpenChange }: Props) {
+export function CrearRegistroDialog({ ingresoId, open, onOpenChange, registro }: Props) {
   const crearMutation = useCrearRegistro();
+  const actualizarMutation = useActualizarRegistro(ingresoId);
 
   const {
     register,
@@ -52,9 +56,16 @@ export function CrearRegistroDialog({ ingresoId, open, onOpenChange }: Props) {
     },
   });
 
-  // Reset form when dialog closes
+  // Al abrir en edición parte del registro; al cerrar queda vacío.
   useEffect(() => {
-    if (!open) {
+    if (open && registro) {
+      reset({
+        medico_tratante: registro.medico_tratante,
+        estado_farmacologico: registro.estado_farmacologico,
+        antecedentes_previos: registro.antecedentes_previos ?? "",
+        tratamiento_previo: registro.tratamiento_previo ?? "",
+      });
+    } else if (!open) {
       reset({
         medico_tratante: "",
         estado_farmacologico: "activo",
@@ -62,18 +73,23 @@ export function CrearRegistroDialog({ ingresoId, open, onOpenChange }: Props) {
         tratamiento_previo: "",
       });
     }
-  }, [open, reset]);
+  }, [open, reset, registro]);
 
   async function onSubmit(values: RegistroForm) {
     try {
-      await crearMutation.mutateAsync({
-        ingreso_id: ingresoId,
+      const datos = {
         medico_tratante: values.medico_tratante,
         estado_farmacologico: values.estado_farmacologico,
         antecedentes_previos: values.antecedentes_previos || null,
         tratamiento_previo: values.tratamiento_previo || null,
-      });
-      toast.success("Registro farmacológico creado");
+      };
+      if (registro) {
+        await actualizarMutation.mutateAsync(datos);
+        toast.success("Registro farmacológico corregido");
+      } else {
+        await crearMutation.mutateAsync({ ingreso_id: ingresoId, ...datos });
+        toast.success("Registro farmacológico creado");
+      }
       onOpenChange(false);
     } catch (err) {
       const msg =
@@ -86,9 +102,11 @@ export function CrearRegistroDialog({ ingresoId, open, onOpenChange }: Props) {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>Crear registro farmacológico</DialogTitle>
+          <DialogTitle>{registro ? "Editar registro farmacológico" : "Crear registro farmacológico"}</DialogTitle>
           <p className="text-[12.5px] text-muted-foreground">
-            Se creará un nuevo registro farmacológico para este ingreso.
+            {registro
+              ? "Corrige los datos del registro (por ejemplo, un error de digitación)."
+              : "Se creará un nuevo registro farmacológico para este ingreso."}
           </p>
         </DialogHeader>
 
@@ -179,7 +197,7 @@ export function CrearRegistroDialog({ ingresoId, open, onOpenChange }: Props) {
               Cancelar
             </Button>
             <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting ? "Creando…" : "Crear registro"}
+              {isSubmitting ? "Guardando…" : registro ? "Guardar cambios" : "Crear registro"}
             </Button>
           </DialogFooter>
         </form>

@@ -7,20 +7,34 @@
  * Hosts the "Agregar seguimiento" action in its header, gated by canWrite && registro != null.
  */
 import { useState } from "react";
-import { Plus, ClipboardList } from "lucide-react";
+import { Ban, ClipboardList, Pencil, Plus } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { useSeguimientos } from "./hooks";
+import { useAnularSeguimiento, useSeguimientos } from "./hooks";
 import { NuevoSeguimientoDialog } from "./NuevoSeguimientoDialog";
 import type { SeguimTratamientoRead, RegistroFarmacologicoRead } from "./api";
 
 // ── Item card ────────────────────────────────────────────────────────────────
 
-function SeguimientoItem({ seg }: { seg: SeguimTratamientoRead }) {
+function SeguimientoItem({
+  seg,
+  onEditar,
+  onAnular,
+}: {
+  seg: SeguimTratamientoRead;
+  /** Q-021: solo escritores y seguimientos no anulados. */
+  onEditar?: () => void;
+  onAnular?: () => void;
+}) {
   return (
-    <div className="rounded-lg border border-border bg-card p-4 space-y-2">
+    <div
+      className={`rounded-lg border border-border bg-card p-4 space-y-2 ${seg.anulado ? "opacity-60" : ""}`}
+      data-testid={`seguimiento-${seg.id}`}
+    >
       {/* Badges */}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        {seg.anulado && <Badge variant="destructive">Anulado</Badge>}
         {seg.disminucion_farmacos ? (
           <Badge variant="warning">Disminución de fármacos</Badge>
         ) : (
@@ -30,6 +44,20 @@ function SeguimientoItem({ seg }: { seg: SeguimTratamientoRead }) {
           <Badge variant="info">Cambio de esquema</Badge>
         ) : (
           <Badge variant="neutral">Sin cambio de esquema</Badge>
+        )}
+        {(onEditar || onAnular) && (
+          <div className="ml-auto flex gap-1">
+            {onEditar && (
+              <Button size="sm" variant="ghost" className="h-7 px-2 text-[11.5px]" onClick={onEditar} aria-label="Editar seguimiento">
+                <Pencil className="size-3" /> Editar
+              </Button>
+            )}
+            {onAnular && (
+              <Button size="sm" variant="ghost" className="h-7 px-2 text-[11.5px] text-destructive" onClick={onAnular} aria-label="Anular seguimiento">
+                <Ban className="size-3" /> Anular
+              </Button>
+            )}
+          </div>
         )}
       </div>
 
@@ -78,6 +106,18 @@ interface Props {
 export function SeguimientoPanel({ ingresoId, registro, canWrite }: Props) {
   const { data: seguimientos = [], isLoading, isError } = useSeguimientos(ingresoId);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [editando, setEditando] = useState<SeguimTratamientoRead | null>(null);
+  const anular = useAnularSeguimiento(ingresoId);
+
+  async function anularSeguimiento(seg: SeguimTratamientoRead) {
+    if (!window.confirm("¿Anular este seguimiento? Queda registrado como anulado.")) return;
+    try {
+      await anular.mutateAsync(seg.id);
+      toast.success("Seguimiento anulado");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "No se pudo anular el seguimiento");
+    }
+  }
 
   const canAdd = canWrite && registro != null;
 
@@ -126,7 +166,12 @@ export function SeguimientoPanel({ ingresoId, registro, canWrite }: Props) {
       ) : (
         <div className="space-y-2">
           {seguimientos.map((seg) => (
-            <SeguimientoItem key={seg.id} seg={seg} />
+            <SeguimientoItem
+              key={seg.id}
+              seg={seg}
+              onEditar={canWrite && !seg.anulado ? () => setEditando(seg) : undefined}
+              onAnular={canWrite && !seg.anulado ? () => void anularSeguimiento(seg) : undefined}
+            />
           ))}
         </div>
       )}
@@ -137,6 +182,14 @@ export function SeguimientoPanel({ ingresoId, registro, canWrite }: Props) {
           ingresoId={ingresoId}
           open={dialogOpen}
           onOpenChange={setDialogOpen}
+        />
+      )}
+      {canWrite && editando && (
+        <NuevoSeguimientoDialog
+          ingresoId={ingresoId}
+          open={editando != null}
+          onOpenChange={(abierto) => !abierto && setEditando(null)}
+          seguimiento={editando}
         />
       )}
     </div>

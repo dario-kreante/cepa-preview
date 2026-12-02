@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Search, Plus, Pill, ChevronRight } from "lucide-react";
+import { Search, Plus, Pill, ChevronRight, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -154,13 +154,34 @@ function RegistroPanel({
     <Card className="p-5 space-y-3">
       <div className="flex items-start justify-between gap-4">
         <h2 className="text-[14px] font-semibold">Registro farmacológico</h2>
-        {registro.estado_farmacologico && (
-          <Badge variant="info">
-            {ESTADO_LABELS[registro.estado_farmacologico] ??
-              registro.estado_farmacologico}
-          </Badge>
-        )}
+        <div className="flex items-center gap-2">
+          {registro.estado_farmacologico && (
+            <Badge variant="info">
+              {ESTADO_LABELS[registro.estado_farmacologico] ??
+                registro.estado_farmacologico}
+            </Badge>
+          )}
+          {canWrite && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7 text-[11.5px] px-2"
+              onClick={() => setCrearOpen(true)}
+              data-testid="btn-editar-registro"
+            >
+              <Pencil className="size-3" /> Editar
+            </Button>
+          )}
+        </div>
       </div>
+      {canWrite && (
+        <CrearRegistroDialog
+          ingresoId={ingresoId}
+          open={crearOpen}
+          onOpenChange={setCrearOpen}
+          registro={registro}
+        />
+      )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[12.5px]">
         {registro.medico_tratante && (

@@ -1,5 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  anularIndicacion,
+  anularSeguimiento,
+  editarIndicacion,
+  editarSeguimiento,
+  type EsquemaIndicacionUpdate,
+  type SeguimTratamientoUpdate,
   actualizarRegistro,
   agregarIndicacion,
   crearReceta,
@@ -124,5 +130,48 @@ export function useCrearSeguimiento(ingresoId: number) {
 export function useGenerarAlertasRevision() {
   return useMutation({
     mutationFn: () => generarAlertasRevision(),
+  });
+}
+
+// ── Q-020 / Q-021: corregir o anular ────────────────────────────────────────
+
+function refrescar(qc: ReturnType<typeof useQueryClient>, ingresoId: number, parte: string) {
+  return Promise.all([
+    qc.invalidateQueries({ queryKey: ["farmacos", ingresoId, parte] }),
+    qc.invalidateQueries({ queryKey: ["farmacos", ingresoId, "sugeridos"] }),
+  ]);
+}
+
+export function useEditarIndicacion(ingresoId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: number; body: EsquemaIndicacionUpdate }) =>
+      editarIndicacion(ingresoId, id, body),
+    onSuccess: () => refrescar(qc, ingresoId, "esquema"),
+  });
+}
+
+export function useAnularIndicacion(ingresoId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => anularIndicacion(ingresoId, id),
+    onSuccess: () => refrescar(qc, ingresoId, "esquema"),
+  });
+}
+
+export function useEditarSeguimiento(ingresoId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: number; body: SeguimTratamientoUpdate }) =>
+      editarSeguimiento(ingresoId, id, body),
+    onSuccess: () => refrescar(qc, ingresoId, "seguimiento"),
+  });
+}
+
+export function useAnularSeguimiento(ingresoId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => anularSeguimiento(ingresoId, id),
+    onSuccess: () => refrescar(qc, ingresoId, "seguimiento"),
   });
 }

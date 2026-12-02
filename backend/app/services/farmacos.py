@@ -141,7 +141,12 @@ def listar_indicaciones(db, registro_id: int) -> list[EsquemaIndicacion]:
             select(EsquemaIndicacion)
             .where(EsquemaIndicacion.registro_id == registro_id)
             # Vigentes primero, y dentro de cada grupo la más reciente arriba.
-            .order_by(EsquemaIndicacion.vigente.desc(), EsquemaIndicacion.id.desc())
+            # Anuladas al final (Q-020).
+            .order_by(
+                EsquemaIndicacion.anulada.asc(),
+                EsquemaIndicacion.vigente.desc(),
+                EsquemaIndicacion.id.desc(),
+            )
         )
     )
 
@@ -264,3 +269,49 @@ def listar_seguimientos(db, registro_id: int) -> list[SeguimTratamiento]:
             .order_by(SeguimTratamiento.id)
         )
     )
+
+
+# ── Q-020 / Q-021 (QA 25-11): corregir o anular ──────────────────────────────
+
+
+def obtener_indicacion(db, ingreso_id: int, indicacion_id: int) -> EsquemaIndicacion:
+    registro = obtener_registro_por_ingreso(db, ingreso_id)
+    ind = db.get(EsquemaIndicacion, indicacion_id)
+    if ind is None or ind.registro_id != registro.id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Indicación no encontrada.")
+    return ind
+
+
+def editar_indicacion(db, ind: EsquemaIndicacion, data) -> EsquemaIndicacion:
+    if ind.anulada:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="La indicación está anulada.")
+    for campo, valor in data.model_dump(exclude_none=True).items():
+        setattr(ind, campo, valor.value if hasattr(valor, "value") else valor)
+    db.flush()
+    return ind
+
+
+def obtener_seguimiento(db, ingreso_id: int, seguimiento_id: int) -> SeguimTratamiento:
+    registro = obtener_registro_por_ingreso(db, ingreso_id)
+    seg = db.get(SeguimTratamiento, seguimiento_id)
+    if seg is None or seg.registro_id != registro.id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Seguimiento no encontrado.")
+    return seg
+
+
+def editar_seguimiento(db, seg: SeguimTratamiento, data) -> SeguimTratamiento:
+    if seg.anulado:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="El seguimiento está anulado.")
+    cambios = data.model_dump(exclude_unset=True)
+    final = {c: cambios.get(c, getattr(seg, c)) for c in (
+        "disminucion_farmacos", "plan_disminucion", "cambio_esquema", "detalle_cambio",
+    )}
+    # Mismas reglas que al crear (CEPA-023 RN-1/RN-2), antes de tocar nada.
+    if final["disminucion_farmacos"] and not (final["plan_disminucion"] or "").strip():
+        raise HTTPException(status_code=422, detail="Indica el plan de disminución.")
+    if final["cambio_esquema"] and not (final["detalle_cambio"] or "").strip():
+        raise HTTPException(status_code=422, detail="Indica el detalle del cambio de esquema.")
+    for campo, valor in cambios.items():
+        setattr(seg, campo, valor)
+    db.flush()
+    return seg
