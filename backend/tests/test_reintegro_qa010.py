@@ -236,7 +236,7 @@ def test_el_auditor_puede_marcar_remitido(db_session, as_auditor):
 
     r = as_auditor.patch(f"/api/v1/reintegros/{caso.id}/remitido-isl", json={"fecha_remitido_isl": "2026-11-09"})
 
-    assert r.status_code != 403
+    assert r.status_code in (200, 201, 204), r.text
 
 
 def test_el_cierre_con_remitido_resuelve_y_sin_remitido_borra_la_fecha(db_session, as_admin):

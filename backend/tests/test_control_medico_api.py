@@ -116,7 +116,7 @@ def test_tc_060_06_auditor_puede_crear(as_auditor, db_session):
     # CA-012 (QA 25-11): perfiles acumulativos; antes este rol recibía 403.
     ing = _crear_ingreso(db_session, folio="F-2026-0005")
     r = as_auditor.post("/api/v1/controles-medicos", json=_payload_control(ing.id))
-    assert r.status_code != 403
+    assert r.status_code in (200, 201, 204), r.text
 
 
 # CA-1: control visible en listado por ingreso
@@ -229,7 +229,7 @@ def test_tc_061_06_auditor_puede_programar(as_auditor, as_admin, db_session):
         f"/api/v1/controles-medicos/{ctrl['id']}/proximo-control",
         json={"proximo_control": "2026-03-15"},
     )
-    assert r.status_code != 403
+    assert r.status_code in (200, 201, 204), r.text
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -384,7 +384,7 @@ def test_tc_062_06_auditor_puede_editar_licencia(as_auditor, as_admin, db_sessio
         f"/api/v1/controles-medicos/{ctrl['id']}/licencia",
         json={"tiene_licencia": False},
     )
-    assert r.status_code != 403
+    assert r.status_code in (200, 201, 204), r.text
 
 
 # Lectura permitida para Auditor
@@ -448,7 +448,7 @@ def test_auditor_puede_editar_la_evaluacion(as_auditor, as_admin, db_session):
         f"/api/v1/controles-medicos/{ctrl['id']}/evaluacion",
         json={"tiempo_estimado_tratamiento": "3 meses"},
     )
-    assert r.status_code != 403
+    assert r.status_code in (200, 201, 204), r.text
 
 
 # QA Pilar 22-10 QA-007: el alta de control acepta un comentario libre

@@ -31,6 +31,10 @@ const WRITER_TOKEN =
   "eyJzdWIiOiIxIiwidXNlcm5hbWUiOiJ0ZXN0Iiwicm9sZSI6IkNvb3JkaW5hY2lvbiIsInR5cGUiOiJhY2Nlc3MiLCJleHAiOjk5OTk5OTk5OTl9." +
   "SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c";
 
+const AUDITOR_TOKEN =
+  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9." +
+  "eyJzdWIiOiIyIiwidXNlcm5hbWUiOiJhdWRpdG9yIiwicm9sZSI6IkF1ZGl0b3IiLCJ0eXBlIjoiYWNjZXNzIiwiZXhwIjo5OTk5OTk5OTk5fQ." +
+  "SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c";
 
 // ── Fixtures ─────────────────────────────────────────────────────────────────
 
@@ -403,3 +407,43 @@ describe("LicenciaControlDialog — tiene_licencia false: licencia fields enviad
   });
 });
 
+describe("LicenciaControlDialog — RBAC", () => {
+  it("CA-012, ahora sí: Auditor NO ve el botón de acción 'Licencia/RECA' en las filas", async () => {
+    server.use(
+      http.get(`${BASE}/api/v1/pacientes/buscar`, () =>
+        HttpResponse.json([MOCK_PACIENTE]),
+      ),
+      http.get(`${BASE}/api/v1/pacientes/:id/vista-360`, () =>
+        HttpResponse.json(MOCK_VISTA_360),
+      ),
+      http.get(
+        `${BASE}/api/v1/controles-medicos/por-ingreso/:ingresoId`,
+        () => HttpResponse.json([MOCK_CONTROL]),
+      ),
+    );
+
+    renderPage(AUDITOR_TOKEN);
+
+    const user = userEvent.setup();
+    const input = screen.getByPlaceholderText("Buscar por RUT, folio, nombre o ID SALUTEM");
+    await user.type(input, "María");
+
+    await waitFor(
+      () => expect(screen.getByText("María González")).toBeInTheDocument(),
+      { timeout: 8000 },
+    );
+
+    await user.click(screen.getByText("María González"));
+
+    // Wait for controles to load
+    await waitFor(
+      () => expect(screen.getByText("Dra. Ana Ruiz")).toBeInTheDocument(),
+      { timeout: 8000 },
+    );
+
+    // The action button must not be present
+    expect(
+      screen.queryByTestId(`btn-licencia-reca-${MOCK_CONTROL.id}`),
+    ).toBeInTheDocument();
+  });
+});

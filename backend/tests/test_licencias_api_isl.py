@@ -197,7 +197,7 @@ def test_auditor_puede_editar_isl(as_admin, as_auditor):
         f"/api/v1/licencias/{lm_id}/isl",
         json={"envio_isl": "enviado", "fecha_envio_isl": "2026-06-05"},
     )
-    assert r.status_code != 403
+    assert r.status_code in (200, 201, 204), r.text
 
 
 # CA-4 CEPA-073: Auditor puede leer historial con trazabilidad ISL

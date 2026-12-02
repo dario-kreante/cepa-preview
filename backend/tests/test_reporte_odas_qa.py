@@ -209,7 +209,7 @@ def test_auditor_puede_cambiar_la_gestion(as_auditor, db_session):
     oda = _oda(db_session, ing, "4004", _d(-40), _d(-20))
     db_session.commit()
     r = as_auditor.patch(f"/api/v1/odas/{oda.id}/gestion", json={"estado_gestion": "recibida"})
-    assert r.status_code != 403
+    assert r.status_code in (200, 201, 204), r.text
 
 
 def test_gestion_de_oda_inexistente_da_404(as_coordinacion):

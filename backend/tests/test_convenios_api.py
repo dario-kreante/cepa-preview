@@ -50,7 +50,7 @@ def test_listar_solo_seleccionables(as_admin, db_session):
 
 def test_auditor_puede_crear(as_auditor):
     # CA-012 (QA 25-11): perfiles acumulativos; antes este rol recibía 403.
-    assert as_auditor.post(URL, json={"nombre": "Nuevo"}).status_code != 403
+    assert as_auditor.post(URL, json={"nombre": "Nuevo"}).status_code in (200, 201, 204)
 
 
 def test_crear_ok_audita(as_admin, db_session):
@@ -156,8 +156,8 @@ def test_actualizar_salutem_sin_configurar_503(as_admin, db_session, monkeypatch
 
 
 def test_auditor_actualiza_salutem(as_auditor):
-    # CA-012 (QA 25-11): perfiles acumulativos; antes este rol recibía 403.
-    assert as_auditor.post(f"{URL}/actualizar-salutem").status_code != 403
+    # CA-012 (QA 25-11): perfiles acumulativos; antes 403. Aquí SALUTEM no está configurado en los tests: pasa la autorización y responde 503, no 403.
+    assert as_auditor.post(f"{URL}/actualizar-salutem").status_code == 503
 
 
 def test_para_reportes_incluye_valores_antiguos(as_admin, db_session):

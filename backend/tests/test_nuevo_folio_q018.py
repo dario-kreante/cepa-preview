@@ -47,3 +47,23 @@ def test_nuevo_folio_automatico_y_folio_repetido(as_admin):
     r = as_admin.post(f"/api/v1/ingresos/{ing['id']}/nuevo-folio",
                       json={"folio": "F-Q18-3", "fecha_ingreso": "2026-11-21"})
     assert r.status_code == 409
+
+
+def test_cerrar_reabrir_y_nuevo_folio(as_admin, as_coordinacion):
+    ing = _ingreso(as_coordinacion, rut="22.222.222-2", folio="F-Q18-10")
+    url = f"/api/v1/ingresos/{ing['id']}"
+    r = as_coordinacion.patch(f"{url}/estado", json={"estado": "cerrado", "motivo_cierre": "abandono"})
+    assert r.status_code == 200, r.text
+    # Cerrado: no pasa a un folio nuevo sin reabrir.
+    assert as_coordinacion.post(f"{url}/nuevo-folio", json={"fecha_ingreso": "2026-11-20"}).status_code == 409
+    r = as_coordinacion.patch(f"{url}/estado", json={"estado": "activo", "motivo_reapertura": "nueva DIEP"})
+    assert r.status_code == 200, r.text
+    # La fecha del folio nuevo no puede ser anterior a la del actual.
+    assert as_coordinacion.post(f"{url}/nuevo-folio", json={"fecha_ingreso": "2020-01-01"}).status_code == 422
+    r = as_coordinacion.post(f"{url}/nuevo-folio", json={"folio": "F-Q18-11", "fecha_ingreso": "2026-11-20"})
+    assert r.status_code == 201, r.text
+    assert r.json()["ingreso_anterior_id"] == ing["id"]
+    # El folio anterior ya tiene sucesor (y además quedó cerrado).
+    assert as_coordinacion.post(f"{url}/nuevo-folio", json={"fecha_ingreso": "2026-11-21"}).status_code == 409
+    historial = as_coordinacion.get(f"{url}/cierres").json()
+    assert [h["motivo_cierre"] for h in historial][:2] == ["nueva_diep", "abandono"]

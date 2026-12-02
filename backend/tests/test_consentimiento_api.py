@@ -78,4 +78,4 @@ def test_auditor_cambia_consentimiento(as_admin, as_auditor):
     r = as_auditor.put(
         f"/api/v1/ingresos/{ing['id']}/consentimiento", json={"estado": "firmado"}
     )
-    assert r.status_code != 403
+    assert r.status_code in (200, 201, 204), r.text

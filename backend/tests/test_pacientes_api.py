@@ -75,10 +75,9 @@ def test_sin_token_pacientes_devuelve_401(client):
 
 
 def test_auditor_puede_crear_paciente_directamente(as_auditor):
-    # CA-012 (QA 25-11): perfiles acumulativos; antes este rol recibía 403.
-    """TC-121-06: Auditor no puede hacer escritura directa de paciente → 403."""
+    # CA-012 (QA 25-11): perfiles acumulativos; antes 403. Aquí el recurso no existe: pasa la autorización y responde 404, no 403.
     r = as_auditor.patch(
         "/api/v1/pacientes/1",
         json={"nombre": "Intento de escritura"},
     )
-    assert r.status_code != 403
+    assert r.status_code == 404, r.text

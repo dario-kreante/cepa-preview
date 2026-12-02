@@ -140,7 +140,7 @@ def test_el_auditor_puede_registrar(as_admin, as_auditor):
     # CA-012 (QA 25-11): perfiles acumulativos; antes este rol recibía 403.
     caso_id = _caso(as_admin)
 
-    assert _solicitar(as_auditor, caso_id, "2026-04-03").status_code != 403
+    assert _solicitar(as_auditor, caso_id, "2026-04-03").status_code in (200, 201, 204)
     assert as_auditor.get(f"/api/v1/reintegros/{caso_id}").status_code == 200
 
 

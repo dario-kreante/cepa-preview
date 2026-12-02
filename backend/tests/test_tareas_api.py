@@ -105,7 +105,7 @@ def test_auditor_puede_crear_tarea(as_auditor: TestClient):
         "usuario_id": 1,
     }
     resp = as_auditor.post("/api/v1/tareas", json=payload)
-    assert resp.status_code != 403
+    assert resp.status_code in (200, 201, 204), resp.text
 
 
 # ---------------------------------------------------------------------------

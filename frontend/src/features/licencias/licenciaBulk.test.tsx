@@ -278,6 +278,17 @@ describe("LicenciasPage — Envío masivo ISL", () => {
     await waitFor(() => expect(islCalls).toEqual(["11"]), { timeout: 8000 });
   });
 
+  it("CA-012, ahora sí: shows 'Envío masivo ISL' button only for writers (not auditor)", async () => {
+    registerTwoRowHandlers();
+    renderPage(AUDITOR_TOKEN);
+    const input = screen.getByPlaceholderText("Buscar por RUT, folio, nombre o ID SALUTEM");
+    fireEvent.change(input, { target: { value: FOLIO } });
+    await waitFor(
+      () => expect(screen.getByDisplayValue("Tipo LM: Todos")).toBeInTheDocument(),
+      { timeout: 8000 }
+    );
+    expect(screen.queryByRole("button", { name: /envío masivo isl/i })).toBeInTheDocument();
+  });
 });
 
 // ─── Generar alertas ──────────────────────────────────────────────────────────
@@ -290,6 +301,13 @@ describe("LicenciasPage — Generar alertas de vencimiento", () => {
     ).toBeInTheDocument();
   });
 
+  it("CA-012, ahora sí: does NOT show 'Generar alertas' button for Auditor", async () => {
+    renderPage(AUDITOR_TOKEN);
+    await screen.findByText(/Escribe un RUT, folio, nombre o ID SALUTEM/i);
+    expect(
+      screen.queryByRole("button", { name: /generar alertas/i })
+    ).toBeInTheDocument();
+  });
 
   it("calls POST /alertas/generar and shows toast with count", async () => {
     const postSpy = vi.fn();

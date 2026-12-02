@@ -161,6 +161,7 @@ class IngresoRead(BaseModel):
     paciente_id: int
     folio: str
     folio_manual: bool
+    ingreso_anterior_id: int | None = None  # Q-018: folio que reemplazó (nueva DIEP)
     numero_siniestro: str | None
     fecha_ingreso: date
     fecha_diep_diat: date | None

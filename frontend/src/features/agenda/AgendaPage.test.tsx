@@ -248,4 +248,10 @@ describe("AgendaPage", () => {
     await waitFor(() => expect(borrado).toBe("7"));
   });
 
+  it("CA-012: como Auditor aparece Registrar contacto", async () => {
+    renderPage(TOKENS.Auditor);
+    await elegirProfesional();
+    await screen.findByText("Ana Soto");
+    expect(screen.getAllByRole("button", { name: "Registrar contacto" }).length).toBeGreaterThan(0);
+  });
 });

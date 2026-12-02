@@ -18,6 +18,10 @@ const WRITER_TOKEN =
   "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9." +
   "eyJzdWIiOiIxIiwidXNlcm5hbWUiOiJ0ZXN0Iiwicm9sZSI6IkNvb3JkaW5hY2lvbiIsInR5cGUiOiJhY2Nlc3MiLCJleHAiOjk5OTk5OTk5OTl9." +
   "SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c";
+const AUDITOR_TOKEN =
+  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9." +
+  "eyJzdWIiOiIyIiwidXNlcm5hbWUiOiJhdWRpdG9yIiwicm9sZSI6IkF1ZGl0b3IiLCJ0eXBlIjoiYWNjZXNzIiwiZXhwIjo5OTk5OTk5OTk5fQ." +
+  "SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c";
 
 function renderPage(ruta = "/reportes", token = WRITER_TOKEN) {
   tokenStore.setAccess(token);
@@ -133,6 +137,10 @@ describe("ReportesPage — Cargar reporte ISL", () => {
     );
   });
 
+  it("CA-012: el Auditor ve el botón de carga", () => {
+    renderPage("/reportes?tab=odas", AUDITOR_TOKEN);
+    expect(screen.queryByTestId("btn-cargar-reporte-isl")).not.toBeNull();
+  });
 
   it("previsualiza en dry run, confirma y muestra el resumen", async () => {
     const llamadas: string[] = [];
@@ -382,6 +390,15 @@ describe("ReportesPage — ODA vencidas: carga, columnas, gestión, filtro y Exc
     await waitFor(() => expect((screen.getByTestId("gestion-21") as HTMLSelectElement).value).toBe("solicitada"));
   });
 
+  it("CA-012: el Auditor edita la gestión", async () => {
+    server.use(
+      http.get(`${BASE}/api/v1/reportes/odas-vencidas`, () =>
+        HttpResponse.json(odasVencidasResp([{ ...ODA_VENCIDA, estado_gestion: "recibida" }])),
+      ),
+    );
+    renderPage("/reportes?tab=odas", AUDITOR_TOKEN);
+    expect((await screen.findByTestId("gestion-21")).tagName).toBe("SELECT");
+  });
 
   it("filtra por programa", async () => {
     const consultas: string[] = [];

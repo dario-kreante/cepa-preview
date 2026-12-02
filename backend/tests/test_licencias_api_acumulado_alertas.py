@@ -125,4 +125,4 @@ def test_alertas_job_idempotente(as_admin):
 def test_auditor_puede_disparar_job_alertas(as_auditor):
     # CA-012 (QA 25-11): perfiles acumulativos; antes este rol recibía 403.
     r = as_auditor.post("/api/v1/licencias/alertas/generar")
-    assert r.status_code != 403
+    assert r.status_code in (200, 201, 204), r.text

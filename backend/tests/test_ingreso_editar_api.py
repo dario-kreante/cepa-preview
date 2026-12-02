@@ -105,7 +105,7 @@ def test_auditor_edita_ingreso(as_admin, as_auditor):
     # CA-012 (QA 25-11): perfiles acumulativos; antes este rol recibía 403.
     ingreso = _crear_ingreso(as_admin)
     r = as_auditor.put(f"/api/v1/ingresos/{ingreso['id']}", json={"diagnostico": "X"})
-    assert r.status_code != 403
+    assert r.status_code in (200, 201, 204), r.text
 
 
 def test_editar_ingreso_queda_en_auditoria(as_coordinacion, db_session):

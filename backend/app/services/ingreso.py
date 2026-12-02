@@ -246,6 +246,22 @@ def nuevo_folio(db, ingreso_id: int, data, actor: str, rol: str | None) -> Ingre
     actual = db.get(Ingreso, ingreso_id)
     if actual is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Ingreso no encontrado.")
+    if actual.estado not in (EstadoCaso.ACTIVO.value, EstadoCaso.ENCUADRE.value):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Solo un caso activo o en encuadre pasa a un folio nuevo: reábrelo primero.",
+        )
+    sucesor = db.scalars(select(Ingreso.folio).where(Ingreso.ingreso_anterior_id == actual.id).limit(1)).first()
+    if sucesor is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Este folio ya tiene un folio nuevo ({sucesor}).",
+        )
+    if data.fecha_ingreso < actual.fecha_ingreso:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="La fecha de ingreso del folio nuevo no puede ser anterior a la del folio actual.",
+        )
     folio = (data.folio or "").strip() or None
     if folio is not None:
         if folio_existe(db, folio):
@@ -256,10 +272,10 @@ def nuevo_folio(db, ingreso_id: int, data, actor: str, rol: str | None) -> Ingre
         folio_manual = True
     else:
         folio, folio_manual = siguiente_folio(db), False
-    if actual.estado in (EstadoCaso.ACTIVO.value, EstadoCaso.ENCUADRE.value):
-        _cerrar(db, actual, MotivoCierre.NUEVA_DIEP, actor, rol)
+    _cerrar(db, actual, MotivoCierre.NUEVA_DIEP, actor, rol)
     nuevo = Ingreso(
         paciente_id=actual.paciente_id,
+        ingreso_anterior_id=actual.id,
         folio=folio,
         folio_manual=folio_manual,
         fecha_ingreso=data.fecha_ingreso,

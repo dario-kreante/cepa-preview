@@ -110,7 +110,7 @@ def test_coordinacion_puede_editar_proceso(as_admin, as_coordinacion, ingreso_fi
         f"/api/v1/casos-ept/{caso_id}/proceso",
         json={"num_entrevistas": 5},
     )
-    assert r.status_code != 403
+    assert r.status_code in (200, 201, 204), r.text
 
 
 # CA-5: corresponde_ept=False no permite crear proceso → 400

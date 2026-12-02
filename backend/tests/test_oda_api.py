@@ -90,4 +90,4 @@ def test_auditor_registra_oda(as_admin, as_auditor):
         f"/api/v1/ingresos/{ing['id']}/odas",
         json={"identificador": "ODA-1", "fecha_vencimiento": venc},
     )
-    assert r.status_code != 403
+    assert r.status_code in (200, 201, 204), r.text

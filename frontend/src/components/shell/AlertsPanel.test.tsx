@@ -322,6 +322,14 @@ describe("AlertsPanel: leída al verla y resolver", () => {
     await vi.waitFor(() => expect(cambios).toEqual([{ id: "1", estado: "resuelta" }]));
   });
 
+  it("CA-012: el Auditor ve las alertas con el botón de resolver", async () => {
+    tokenStore.setAccess(TOKENS.Auditor);
+    const cambios = conAlertas([alertaLicencia()]);
+    renderPanel();
+    await screen.findByText("Licencia emitida en control");
+    expect(screen.queryByRole("button", { name: /resolver/i })).toBeInTheDocument();
+    void cambios;
+  });
 });
 
 describe("AlertsPanel: paciente pendiente de folio", () => {
@@ -587,6 +595,17 @@ describe("AlertsPanel: gestionar la alerta desde el diálogo", () => {
     await vi.waitFor(() => expect(cambios).toEqual([{ id: "21", estado: "resuelta" }]));
   });
 
+  it("CA-012: el Auditor ve el paciente y puede registrar y resolver", async () => {
+    tokenStore.setAccess(TOKENS.Auditor);
+    conAtencion(LICENCIA, [SUGERIDA]);
+    renderPanel();
+    await userEvent.click(await screen.findByText("Licencia emitida en atención médica"));
+    const dialogo = await screen.findByRole("dialog");
+
+    expect(await within(dialogo).findByText("Humberto Escobar")).toBeInTheDocument();
+    expect(within(dialogo).queryByRole("button", { name: /Registrar licencia/ })).toBeInTheDocument();
+    expect(within(dialogo).queryByRole("button", { name: "Marcar como resuelta" })).toBeInTheDocument();
+  });
 
   it("la alerta de receta lleva a Fármacos con el paciente seleccionado", async () => {
     tokenStore.setAccess(TOKENS.Coordinacion);

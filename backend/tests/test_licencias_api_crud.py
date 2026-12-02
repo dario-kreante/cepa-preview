@@ -101,9 +101,9 @@ def test_tipo_lm_invalido_422(as_admin):
 
 # TC-070-06: Auditor no puede crear -> 403
 def test_auditor_puede_crear_lm(as_auditor):
-    # CA-012 (QA 25-11): perfiles acumulativos; antes este rol recibía 403.
+    # CA-012 (QA 25-11): perfiles acumulativos; antes 403. Aquí el recurso no existe: pasa la autorización y responde 404, no 403.
     r = as_auditor.post("/api/v1/licencias", json=_payload_lm(1))
-    assert r.status_code != 403
+    assert r.status_code == 404, r.text
 
 
 # Auditor puede leer historial -> 200
@@ -135,7 +135,7 @@ def test_auditor_puede_anular(as_admin, as_auditor):
         f"/api/v1/licencias/{lm_id}/anular",
         json={"observaciones": "intento de anulación"},
     )
-    assert r.status_code != 403
+    assert r.status_code in (200, 201, 204), r.text
 
 
 # GAF de la atención de SALUTEM: se puede registrar el tramo al crear la licencia.

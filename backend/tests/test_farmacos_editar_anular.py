@@ -105,7 +105,8 @@ def test_la_indicacion_anulada_sale_del_externalizado(as_admin, as_coordinacion)
     assert despues == []
 
 
-def test_el_auditor_no_puede_anular(as_admin, as_auditor):
+def test_el_auditor_puede_anular_ca012(as_admin, as_auditor):
+    # CA-012 (QA 25-11): perfiles acumulativos; en el bloque D el Auditor recibía 403.
     ingreso_id = _setup_registro(as_admin, rut="16.161.616-8")
     ind = _indicacion(as_admin, ingreso_id)
-    assert as_auditor.post(f"{BASE}/{ingreso_id}/esquema/{ind}/anular").status_code == 403
+    assert as_auditor.post(f"{BASE}/{ingreso_id}/esquema/{ind}/anular").status_code == 200

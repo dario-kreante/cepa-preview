@@ -104,4 +104,4 @@ def test_coordinacion_y_auditor_pueden_corregir_el_folio(as_admin, as_coordinaci
     ingreso = _crear_ingreso(as_admin)
     for cliente in (as_coordinacion, as_auditor):
         r = cliente.put(f"/api/v1/ingresos/{ingreso['id']}/folio", json={"folio": "F-X"})
-        assert r.status_code != 403
+        assert r.status_code in (200, 201, 204), r.text

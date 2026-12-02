@@ -50,7 +50,7 @@ def test_ventana_proceso_auditor_escribe(as_auditor):
         "proceso": "licencias",
         "columnas_visibles": ["id"],
     })
-    assert resp_post.status_code != 403
+    assert resp_post.status_code in (200, 201, 204), resp_post.text
 
 
 def test_ventana_proceso_sin_auth(client):

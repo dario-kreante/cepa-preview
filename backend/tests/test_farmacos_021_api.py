@@ -117,7 +117,7 @@ def test_auditor_puede_agregar_indicacion(as_auditor, as_admin):
         f"/api/v1/registro-farmacologico/{ingreso_id}/esquema",
         json={"medicamento": "Sertralina", "dosis": "50 mg", "frecuencia": "c/24h"},
     )
-    assert r.status_code != 403
+    assert r.status_code in (200, 201, 204), r.text
 
 
 # TC-021-05: Auditor puede leer el esquema → 200

@@ -159,7 +159,7 @@ def test_auditor_puede_crear_receta(as_auditor, as_admin):
             "marca_medicamento": "X",
         },
     )
-    assert r.status_code != 403
+    assert r.status_code in (200, 201, 204), r.text
 
 
 # TC-022-06: Auditor puede listar recetas → 200

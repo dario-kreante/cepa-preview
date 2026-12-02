@@ -31,6 +31,10 @@ const WRITER_TOKEN =
   "eyJzdWIiOiIxIiwidXNlcm5hbWUiOiJ0ZXN0Iiwicm9sZSI6IkNvb3JkaW5hY2lvbiIsInR5cGUiOiJhY2Nlc3MiLCJleHAiOjk5OTk5OTk5OTl9." +
   "SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c";
 
+const AUDITOR_TOKEN =
+  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9." +
+  "eyJzdWIiOiIyIiwidXNlcm5hbWUiOiJhdWRpdG9yIiwicm9sZSI6IkF1ZGl0b3IiLCJ0eXBlIjoiYWNjZXNzIiwiZXhwIjo5OTk5OTk5OTk5fQ." +
+  "SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c";
 
 // ── Fixtures ─────────────────────────────────────────────────────────────────
 
@@ -484,3 +488,47 @@ describe("CrearRegistroDialog", () => {
 
 // ── 6. RBAC ──────────────────────────────────────────────────────────────────
 
+describe("RBAC — Auditor", () => {
+  it("CA-012, ahora sí: Auditor NO ve 'Nueva receta' ni 'Crear registro'", async () => {
+    server.use(
+      http.get(`${BASE}/api/v1/pacientes/buscar`, () =>
+        HttpResponse.json([MOCK_PACIENTE]),
+      ),
+      http.get(`${BASE}/api/v1/pacientes/:id/vista-360`, () =>
+        HttpResponse.json(MOCK_VISTA_360),
+      ),
+      http.get(`${BASE}/api/v1/registro-farmacologico/:id`, () =>
+        HttpResponse.json(null, { status: 404 }),
+      ),
+      http.get(`${BASE}/api/v1/registro-farmacologico/:id/recetas`, () =>
+        HttpResponse.json([]),
+      ),
+      http.get(`${BASE}/api/v1/registro-farmacologico/:id/esquema`, () =>
+        HttpResponse.json([]),
+      ),
+      http.get(`${BASE}/api/v1/registro-farmacologico/:id/seguimiento`, () =>
+        HttpResponse.json([]),
+      ),
+    );
+
+    await setupPageWithPaciente(AUDITOR_TOKEN);
+
+    // Wait for no-registro panel
+    await waitFor(
+      () =>
+        expect(
+          screen.getByText(/Sin registro farmacológico/i),
+        ).toBeInTheDocument(),
+      { timeout: 8000 },
+    );
+
+    // Neither button should be present
+    expect(
+      screen.queryByRole("button", { name: /Nueva receta/i }),
+    ).toBeInTheDocument();
+
+    expect(
+      screen.queryByRole("button", { name: /Crear registro/i }),
+    ).toBeInTheDocument();
+  });
+});

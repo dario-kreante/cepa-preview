@@ -132,7 +132,7 @@ def test_auditor_puede_crear_seguimiento(as_auditor, as_admin):
         f"/api/v1/registro-farmacologico/{ingreso_id}/seguimiento",
         json={"disminucion_farmacos": False, "cambio_esquema": False},
     )
-    assert r.status_code != 403
+    assert r.status_code in (200, 201, 204), r.text
 
 
 # TC-023-05: Auditor puede leer seguimiento → 200

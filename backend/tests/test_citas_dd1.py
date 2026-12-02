@@ -145,4 +145,4 @@ def test_patch_cita_auditor_permitido(as_auditor, cita_agendada):
         f"/api/v1/citas/{cita_agendada.id}/estado",
         json={"estado": "realizada"},
     )
-    assert resp.status_code != 403
+    assert resp.status_code in (200, 201, 204), resp.text

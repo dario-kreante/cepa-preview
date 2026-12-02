@@ -107,7 +107,7 @@ def test_auditor_cierra(as_admin, as_auditor):
     # CA-012 (QA 25-11): perfiles acumulativos; antes este rol recibía 403.
     ing = _ingreso(as_admin)
     r = _patch(as_auditor, ing["id"], estado="cerrado", motivo_cierre="abandono")
-    assert r.status_code != 403
+    assert r.status_code in (200, 201, 204), r.text
 
 
 # ── Reapertura ─────────────────────────────────────────────────────────────────

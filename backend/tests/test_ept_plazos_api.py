@@ -139,7 +139,7 @@ def test_auditor_puede_editar_plazos(as_admin, as_auditor, ingreso_fixture):
         f"/api/v1/casos-ept/{caso_id}/plazos",
         json={"fecha_envio": "2026-06-20"},
     )
-    assert r.status_code != 403
+    assert r.status_code in (200, 201, 204), r.text
 
 
 # CA-5: Auditor puede leer plazos en solo lectura

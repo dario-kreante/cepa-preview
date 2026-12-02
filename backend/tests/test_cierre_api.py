@@ -78,7 +78,7 @@ def test_auditor_cierra(as_admin, as_auditor):
     r = as_auditor.post(
         f"/api/v1/ingresos/{ing['id']}/cierre", json={"estado": "cerrado", "motivo_cierre": "alta_medica"}
     )
-    assert r.status_code != 403
+    assert r.status_code in (200, 201, 204), r.text
 
 
 def test_cierre_ingreso_inexistente(as_admin):

@@ -102,4 +102,4 @@ def test_auditor_edita_seguimiento(as_admin, as_auditor):
     r = as_auditor.put(
         f"/api/v1/ingresos/{ing['id']}/seguimiento", json={"fecha_acogida": "2026-06-02"}
     )
-    assert r.status_code != 403
+    assert r.status_code in (200, 201, 204), r.text

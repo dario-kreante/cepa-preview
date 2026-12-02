@@ -118,4 +118,4 @@ def test_plan_tratamiento_auditor_permitido(as_auditor, ingreso_dd2):
         f"/api/v1/ingresos/{ingreso_dd2.id}/plan-tratamiento",
         json={"sesiones_plan": 10, "aumentos_isl": 0},
     )
-    assert resp.status_code != 403
+    assert resp.status_code in (200, 201, 204), resp.text

@@ -39,6 +39,14 @@ describe("AyudaPage (COMP-2609-01)", () => {
     expect(guia("Pacientes por citar")).toBeInTheDocument();
   });
 
+  it("CA-012: el Auditor ve también las guías administrativas, no las de Coordinación", () => {
+    renderAyuda({ rol: "Auditor" });
+    expect(screen.getByText("Auditor")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Pendientes de folio/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Usuarios y roles/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Completar un folio pendiente/ })).toBeInTheDocument();
+    expect(guia("Seguimiento EPT")).toBeInTheDocument();
+  });
 
   it("al abrir una guía muestra los pasos, las etiquetas y el enlace a la pantalla", async () => {
     renderAyuda();

@@ -5143,6 +5143,8 @@ export interface components {
             folio: string;
             /** Folio Manual */
             folio_manual: boolean;
+            /** Ingreso Anterior Id */
+            ingreso_anterior_id?: number | null;
             /** Numero Siniestro */
             numero_siniestro: string | null;
             /**

@@ -25,7 +25,7 @@ def test_auditor_puede_cargar_pdf(as_auditor):
         "/api/v1/pdf-extract/upload",
         files={"file": ("test.pdf", io.BytesIO(data), "application/pdf")},
     )
-    assert r.status_code != 403
+    assert r.status_code in (200, 201, 204), r.text
 
 
 # TC-112-03: archivo no-PDF → mensaje de error + success=False + no bloquea flujo

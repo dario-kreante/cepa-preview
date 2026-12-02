@@ -67,7 +67,7 @@ def test_registrar_gestion_auditor_permitido(as_auditor, db_session):
     # CA-012 (QA 25-11): perfiles acumulativos; antes este rol recibía 403.
     pac, prof = _paciente(db_session), _profesional(db_session, "Dra Gestion B")
     r = as_auditor.post(_url(pac.id), json={"profesional_id": prof.id, "resultado": "otro"})
-    assert r.status_code != 403
+    assert r.status_code in (200, 201, 204), r.text
 
 
 def test_registrar_gestion_resultado_invalido_422(as_admin, db_session):
