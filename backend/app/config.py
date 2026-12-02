@@ -104,6 +104,10 @@ class Settings(BaseSettings):
     salutem_empresa: str = ""
     salutem_api_key: str = ""
     salutem_timeout_s: float = 30.0
+    # WA-01 (01-12-2026): carpeta «biblioteca clínica» de la biblioteca de SALUTEM. Con id, se
+    # pide solo esa carpeta; sin id, se reconoce por nombre (fragmento, sin tildes).
+    salutem_directorio_biblioteca_id: int | None = None
+    salutem_directorio_biblioteca_nombre: str = "biblioteca"
 
     # --- Sync SALUTEM (fase 1, solo lectura) ---
     # Apagado por defecto: el cron puede quedar instalado sin que nada salga a la red.

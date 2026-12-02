@@ -851,14 +851,20 @@ def enviar_correos_alertas(
     omitidas = 0
 
     for alerta in alertas_pendientes:
-        # Resolver correo del usuario via ORM (DD-C)
-        correo: str | None = None
+        # Resolver correo del usuario via ORM (DD-C). COR-02: sin usuario, los destinatarios
+        # configurados para el tipo de alerta.
+        correos: list[str] = []
         if alerta.usuario_id is not None:
             from app.models.usuario import Usuario
             usuario = db.get(Usuario, alerta.usuario_id)
-            correo = usuario.email if usuario is not None else None
+            if usuario is not None and usuario.email:
+                correos = [usuario.email]
+        else:
+            from app.services.alerta_destinatarios import correos_de_tipo
 
-        if not correo:
+            correos = correos_de_tipo(db, alerta.tipo)
+
+        if not correos:
             omitidas += 1
             continue
 
@@ -867,14 +873,18 @@ def enviar_correos_alertas(
             if hasattr(alerta.plazo_objetivo, "date")
             else alerta.plazo_objetivo
         )
-        ok = enviar_alerta(
-            sender=sender,
-            to_email=correo,
-            tipo_alerta=alerta.tipo,
-            caso_tipo=alerta.caso_tipo,
-            caso_id=alerta.caso_id,
-            plazo_str=plazo_str,
-        )
+        resultados = [
+            enviar_alerta(
+                sender=sender,
+                to_email=correo,
+                tipo_alerta=alerta.tipo,
+                caso_tipo=alerta.caso_tipo,
+                caso_id=alerta.caso_id,
+                plazo_str=plazo_str,
+            )
+            for correo in correos
+        ]
+        ok = any(resultados)
         if ok:
             alerta.email_enviado = True
             enviados += 1

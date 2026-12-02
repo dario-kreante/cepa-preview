@@ -179,7 +179,8 @@ def _media_type(datos: bytes) -> str:
 
 
 class ArchivoSalutem(BaseModel):
-    """Un archivo de la biblioteca de la persona. El listado no trae carpeta ni cita."""
+    """Un archivo de la biblioteca de la persona. Desde nov-2026 el listado trae su carpeta
+    (``directorioId`` / ``directorioNombre``); no trae la cita."""
 
     model_config = ConfigDict(frozen=True)
 
@@ -188,17 +189,26 @@ class ArchivoSalutem(BaseModel):
     nombre: str
     tipo: str | None = None
     fecha_creacion: datetime | None = None
+    directorio_id: int | None = None
+    directorio_nombre: str | None = None
     crudo: dict[str, Any] = {}
 
     @classmethod
     def desde_api(cls, d: dict[str, Any], persona_id: int) -> "ArchivoSalutem":
         nombre = str(d.get("nombreOriginal") or d.get("nombre") or "")
+        try:
+            directorio_id = int(d["directorioId"]) if d.get("directorioId") not in (None, "") else None
+        except (TypeError, ValueError):
+            directorio_id = None
+        directorio_nombre = str(d.get("directorioNombre") or "").strip() or None
         return cls(
             archivo_id=int(d["id"]),
             persona_id=persona_id,
             nombre=nombre[:255],
             tipo=str(d["tipo"])[:30] if d.get("tipo") else None,
             fecha_creacion=_fecha_archivo(d.get("fechaCreacion")),
+            directorio_id=directorio_id,
+            directorio_nombre=directorio_nombre,
             crudo=d,
         )
 

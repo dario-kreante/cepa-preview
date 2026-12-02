@@ -106,6 +106,8 @@ class SalutemFalso:
         creado: str = "15-10-2026 16:29",
         datos: bytes = b"%PDF-1.4 prueba",
         tipo: str = "documento",
+        directorio_id: int | None = None,
+        directorio_nombre: str | None = None,
     ) -> None:
         self.archivos[archivo_id] = {
             "id": archivo_id,
@@ -116,6 +118,8 @@ class SalutemFalso:
             "tipo": tipo,
             "descripcion": "",
             "archivo_base64": base64.b64encode(datos).decode(),
+            "directorioId": directorio_id,
+            "directorioNombre": directorio_nombre,
         }
 
     # ── Protocolo ──────────────────────────────────────────────────────────
@@ -194,14 +198,19 @@ class SalutemFalso:
             if str(p.get("fechaCreacion") or "")[:10] == dia.isoformat()
         ]
 
-    def listar_archivos(self, salutem_id: int) -> list[ArchivoSalutem]:
+    def listar_archivos(self, salutem_id: int, directorio_id: int | None = None) -> list[ArchivoSalutem]:
         self._registrar("listar_archivos", salutem_id)
         if salutem_id in self.personas_archivos_caidas:
             raise SalutemUnavailableError("SALUTEM devolvió un cuerpo ilegible (HTTP 504)")
         if salutem_id in self.personas_archivos_con_error:
             raise SalutemRequestError("petición rechazada", codigo="PARAMETRO_INVALIDO")
         return archivos_desde_api(
-            [a for a in self.archivos.values() if a.get("personaId") == salutem_id], salutem_id
+            [
+                a for a in self.archivos.values()
+                if a.get("personaId") == salutem_id
+                and (directorio_id is None or a.get("directorioId") == directorio_id)
+            ],
+            salutem_id,
         )
 
     def obtener_archivo(self, salutem_id: int, archivo_id: int) -> ContenidoArchivo | None:

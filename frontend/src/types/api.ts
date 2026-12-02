@@ -2272,6 +2272,65 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/config-alertas/destinatarios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Listar Destinatarios */
+        get: operations["listar_destinatarios_api_v1_config_alertas_destinatarios_get"];
+        put?: never;
+        /** Crear Destinatario */
+        post: operations["crear_destinatario_api_v1_config_alertas_destinatarios_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/config-alertas/destinatarios/{destinatario_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Editar Destinatario
+         * @description Cambia nombre, correo (p. ej. un reemplazo), tipo, ámbito o si está activo.
+         */
+        put: operations["editar_destinatario_api_v1_config_alertas_destinatarios__destinatario_id__put"];
+        post?: never;
+        /** Eliminar Destinatario */
+        delete: operations["eliminar_destinatario_api_v1_config_alertas_destinatarios__destinatario_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/config-alertas/destinatarios/importar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Importar Destinatarios
+         * @description Carga la planilla «Equipo administrativo CEPA-SIGE»: crea o reactiva destinatarios.
+         */
+        post: operations["importar_destinatarios_api_v1_config_alertas_destinatarios_importar_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/gaf-tramos": {
         parameters: {
             query?: never;
@@ -2812,6 +2871,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/pacientes/{paciente_id}/biblioteca-clinica": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Biblioteca Clinica
+         * @description WA-01: archivos del paciente en SALUTEM por carpeta; primero la biblioteca clínica.
+         */
+        get: operations["biblioteca_clinica_api_v1_pacientes__paciente_id__biblioteca_clinica_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pacientes/{paciente_id}/biblioteca-clinica/{archivo_id}/contenido": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Contenido Biblioteca
+         * @description WA-01: abre un archivo de la biblioteca (se pide a SALUTEM y no se guarda).
+         */
+        get: operations["contenido_biblioteca_api_v1_pacientes__paciente_id__biblioteca_clinica__archivo_id__contenido_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/licencias/folio/{folio}": {
         parameters: {
             query?: never;
@@ -3135,6 +3234,17 @@ export interface components {
              */
             revisar: boolean;
         };
+        /** ArchivoBibliotecaRead */
+        ArchivoBibliotecaRead: {
+            /** Archivo Id */
+            archivo_id: number;
+            /** Nombre */
+            nombre: string;
+            /** Tipo */
+            tipo: string | null;
+            /** Fecha Creacion */
+            fecha_creacion: string | null;
+        };
         /**
          * ArchivoControlRead
          * @description Un documento de la biblioteca de SALUTEM unido al control por fecha.
@@ -3214,6 +3324,15 @@ export interface components {
              */
             created_at: string;
         };
+        /** BibliotecaClinicaRead */
+        BibliotecaClinicaRead: {
+            /** Directorio Configurado */
+            directorio_configurado: number | null;
+            /** Carpetas */
+            carpetas: components["schemas"]["CarpetaBibliotecaRead"][];
+            /** Error */
+            error?: string | null;
+        };
         /** Body_acs_api_v1_auth_saml_acs_post */
         Body_acs_api_v1_auth_saml_acs_post: {
             /**
@@ -3234,6 +3353,11 @@ export interface components {
         };
         /** Body_importar_api_v1_odas_importar_post */
         Body_importar_api_v1_odas_importar_post: {
+            /** File */
+            file: string;
+        };
+        /** Body_importar_destinatarios_api_v1_config_alertas_destinatarios_importar_post */
+        Body_importar_destinatarios_api_v1_config_alertas_destinatarios_importar_post: {
             /** File */
             file: string;
         };
@@ -3274,6 +3398,17 @@ export interface components {
             total_casos: number;
             /** Total Atenciones */
             total_atenciones: number;
+        };
+        /** CarpetaBibliotecaRead */
+        CarpetaBibliotecaRead: {
+            /** Directorio Id */
+            directorio_id: number | null;
+            /** Directorio Nombre */
+            directorio_nombre: string;
+            /** Es Biblioteca */
+            es_biblioteca: boolean;
+            /** Archivos */
+            archivos: components["schemas"]["ArchivoBibliotecaRead"][];
         };
         /**
          * CasoActivoResumen
@@ -4156,6 +4291,46 @@ export interface components {
             motivo: string;
         };
         /**
+         * DestinatarioBase
+         * @description COR-02: quién recibe por correo un tipo de alerta.
+         */
+        DestinatarioBase: {
+            tipo: components["schemas"]["TipoAlerta"];
+            /** Nombre */
+            nombre: string;
+            /**
+             * Correo
+             * Format: email
+             */
+            correo: string;
+            /** Ambito */
+            ambito?: string | null;
+            /**
+             * Activo
+             * @default true
+             */
+            activo: boolean;
+        };
+        /** DestinatarioRead */
+        DestinatarioRead: {
+            tipo: components["schemas"]["TipoAlerta"];
+            /** Nombre */
+            nombre: string;
+            /** Correo */
+            correo: string;
+            /** Ambito */
+            ambito?: string | null;
+            /**
+             * Activo
+             * @default true
+             */
+            activo: boolean;
+            /** Id */
+            id: number;
+            /** Actualizado Por */
+            actualizado_por?: string | null;
+        };
+        /**
          * DetalleIndicador
          * @description Respuesta de GET /dashboard/operativo/detalle (Q-016 / Q-017).
          */
@@ -5026,6 +5201,17 @@ export interface components {
             datos: {
                 [key: string]: unknown;
             };
+        };
+        /** ImportacionDestinatariosRead */
+        ImportacionDestinatariosRead: {
+            /** Creados */
+            creados: number;
+            /** Actualizados */
+            actualizados: number;
+            /** Sin Tipo */
+            sin_tipo: string[];
+            /** Errores */
+            errores: string[];
         };
         /** ImportacionSalutemResultado */
         ImportacionSalutemResultado: {
@@ -12042,6 +12228,156 @@ export interface operations {
             };
         };
     };
+    listar_destinatarios_api_v1_config_alertas_destinatarios_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DestinatarioRead"][];
+                };
+            };
+        };
+    };
+    crear_destinatario_api_v1_config_alertas_destinatarios_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DestinatarioBase"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DestinatarioRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    editar_destinatario_api_v1_config_alertas_destinatarios__destinatario_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                destinatario_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DestinatarioBase"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DestinatarioRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    eliminar_destinatario_api_v1_config_alertas_destinatarios__destinatario_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                destinatario_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    importar_destinatarios_api_v1_config_alertas_destinatarios_importar_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_importar_destinatarios_api_v1_config_alertas_destinatarios_importar_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportacionDestinatariosRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     listar_api_v1_gaf_tramos_get: {
         parameters: {
             query?: never;
@@ -12944,6 +13280,67 @@ export interface operations {
         };
     };
     contenido_documento_api_v1_pacientes__paciente_id__documentos_salutem__archivo_id__contenido_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paciente_id: number;
+                archivo_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    biblioteca_clinica_api_v1_pacientes__paciente_id__biblioteca_clinica_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paciente_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BibliotecaClinicaRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    contenido_biblioteca_api_v1_pacientes__paciente_id__biblioteca_clinica__archivo_id__contenido_get: {
         parameters: {
             query?: never;
             header?: never;

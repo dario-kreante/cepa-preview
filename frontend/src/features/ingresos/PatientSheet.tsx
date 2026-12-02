@@ -45,6 +45,7 @@ import { CierreCasoDialog } from "./CierreCasoDialog";
 import { etiquetaEstadoCaso } from "./motivosCierre";
 import { FolioCard } from "./FolioCard";
 import { NuevoFolioDialog } from "./NuevoFolioDialog";
+import { BibliotecaClinicaTab } from "./BibliotecaClinicaTab";
 import { HistorialCierresCard } from "./HistorialCierresCard";
 import { AltaLicenciaDialog } from "@/features/licencias/AltaLicenciaDialog";
 import { NuevoControlDialog } from "@/features/controles/NuevoControlDialog";
@@ -693,6 +694,7 @@ export function PatientSheet({
                       v: "salutem",
                       l: `SALUTEM (${salutemSinIngreso ? citasSalutem.length : fichasSalutem.length})`,
                     },
+                    { v: "biblioteca", l: "Biblioteca clínica" },
                   ].map((t) => (
                     <TabsTrigger
                       key={t.v}
@@ -889,6 +891,11 @@ export function PatientSheet({
                   ) : (
                     <ControlesTab controles={controles} />
                   )}
+                </TabsContent>
+
+                {/* -------- Biblioteca clínica (WA-01) -------- */}
+                <TabsContent value="biblioteca" className="mt-0">
+                  {tab === "biblioteca" && <BibliotecaClinicaTab pacienteId={vista.paciente.id} />}
                 </TabsContent>
 
                 {/* -------- SALUTEM -------- */}

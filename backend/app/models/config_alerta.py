@@ -10,7 +10,7 @@ hábiles del motor y de las alertas de licencias.
 
 from datetime import date, datetime, timezone
 
-from sqlalchemy import BigInteger, Boolean, Date, DateTime, Identity, Integer, String
+from sqlalchemy import BigInteger, Boolean, Date, DateTime, Identity, Integer, String, UniqueConstraint, true
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -40,3 +40,24 @@ class Festivo(Base):
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=False), primary_key=True)
     fecha: Mapped[date] = mapped_column(Date, nullable=False, unique=True)
     descripcion: Mapped[str] = mapped_column(String(200), nullable=False)
+
+
+class AlertaDestinatario(Base):
+    """Quién recibe por correo un tipo de alerta (COR-02; migración 1630).
+
+    ``ambito`` es texto informativo (programa o área de la planilla del CEPA): hoy no filtra.
+    """
+
+    __tablename__ = "alerta_destinatario"
+    __table_args__ = (UniqueConstraint("tipo", "correo", name="uq_alerta_dest_tipo_correo"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=False), primary_key=True)
+    tipo: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+    nombre: Mapped[str] = mapped_column(String(120), nullable=False)
+    correo: Mapped[str] = mapped_column(String(120), nullable=False)
+    ambito: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    activo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=true())
+    actualizado_por: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False
+    )
