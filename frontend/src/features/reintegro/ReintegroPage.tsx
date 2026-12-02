@@ -450,7 +450,14 @@ export function ReintegroPage() {
   }, [vista, ingresoElegido, precarga]);
 
   const [casoIdInput, setCasoIdInput] = useState("");
-  const [casoId, setCasoId] = useState<number | null>(() => idDeParam(searchParams.get("caso")));
+  const casoUrl = idDeParam(searchParams.get("caso"));
+  const [casoId, setCasoId] = useState<number | null>(casoUrl);
+  // Una alerta pinchada estando ya en Reintegro cambia ?caso= sin remontar la página (Q-023a).
+  const [casoUrlVisto, setCasoUrlVisto] = useState(casoUrl);
+  if (casoUrl !== casoUrlVisto) {
+    setCasoUrlVisto(casoUrl);
+    if (casoUrl !== null) setCasoId(casoUrl);
+  }
 
   const [nuevaOpen, setNuevaOpen] = useState(false);
   const [avisoOpen, setAvisoOpen] = useState(false);
