@@ -142,6 +142,23 @@ describe("Lista global de la pestaña Reintegro", () => {
     expect(screen.getByText(/Casos de reintegro activos \(2\)/)).toBeInTheDocument();
   });
 
+  it("muestra verificación y conocimiento de medidas (QA-010b, QA-010c)", async () => {
+    const panel = structuredClone(PANEL);
+    Object.assign(panel.activos[0], {
+      verificacion_medidas: true,
+      conocimiento_medidas: "Paciente en conocimiento de medidas de mitigación",
+      fecha_conocimiento_medidas: "2026-11-20",
+    });
+    Object.assign(panel.activos[1], { verificacion_medidas: null, verificacion_medidas_salutem: "Si" });
+    server.use(http.get(`${BASE}/api/v1/reintegros/panel`, () => HttpResponse.json(panel)));
+    render_("/reintegro");
+    expect(await screen.findByTestId("verificacion-7")).toHaveTextContent("Sí");
+    expect(screen.getByTestId("conocimiento-7")).toHaveTextContent("Paciente en conocimiento de medidas de mitigación");
+    expect(screen.getByTestId("conocimiento-7")).toHaveTextContent("20/11/2026");
+    expect(screen.getByTestId("verificacion-8")).toHaveTextContent("Si (SALUTEM)");
+    expect(screen.getByTestId("conocimiento-8")).toHaveTextContent("—");
+  });
+
   it("muestra los pendientes por registrar con su plazo estimado", async () => {
     server.use(http.get(`${BASE}/api/v1/reintegros/panel`, () => HttpResponse.json(PANEL)));
     render_("/reintegro");

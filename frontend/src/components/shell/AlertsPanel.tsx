@@ -92,6 +92,7 @@ export const TITULOS_ALERTA: Record<string, string> = {
   reca_por_solicitar: "RECA por solicitar",
   proyeccion_reintegro: "Proyección de reintegro registrada",
   pendiente_remitir_isl: "Pendiente de remitir a ISL",
+  licencia_sin_reintegro: "Licencia sin reintegro (días acumulados)",
 };
 
 /** Alertas de un control médico: al hacer clic abren sus documentos en un diálogo. */

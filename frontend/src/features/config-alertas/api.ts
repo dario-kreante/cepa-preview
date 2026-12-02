@@ -24,6 +24,7 @@ export const TIPO_LABELS: Record<string, string> = {
   reca_por_solicitar: "RECA por solicitar",
   proyeccion_reintegro: "Proyección de reintegro registrada",
   pendiente_remitir_isl: "Pendiente de remitir a ISL",
+  licencia_sin_reintegro: "Licencia sin reintegro",
   paciente_pendiente_folio: "Paciente nuevo pendiente de folio",
 };
 
@@ -37,7 +38,7 @@ export const TIPOS_SIN_DIAS = new Set([
 ]);
 
 /** Plazos que siempre se cuentan en días corridos: no tienen la opción de días hábiles. */
-export const TIPOS_DIAS_CORRIDOS = new Set(["reca_por_solicitar", "pendiente_remitir_isl"]);
+export const TIPOS_DIAS_CORRIDOS = new Set(["reca_por_solicitar", "pendiente_remitir_isl", "licencia_sin_reintegro"]);
 
 /** Qué cuenta cada plazo en días corridos (QA-010): se muestra bajo el nombre del tipo. */
 export const AYUDA_DIAS_CORRIDOS: Record<string, string> = {
@@ -45,6 +46,8 @@ export const AYUDA_DIAS_CORRIDOS: Record<string, string> = {
     "Días corridos desde el envío del caso EPT (o la fecha del caso), solo pacientes ISL: avisa si sigue sin solicitud ni RECA",
   pendiente_remitir_isl:
     "Días corridos desde la fecha del caso, solo pacientes ISL: avisa si el caso sigue sin remitir a ISL",
+  licencia_sin_reintegro:
+    "Días de licencia acumulados del ingreso: avisa si el paciente sigue en tratamiento sin reintegro (QA-010)",
 };
 
 /** Tipo cuyo "dias" es el límite superior del tramo de GAF umbral (CEPA-075). */

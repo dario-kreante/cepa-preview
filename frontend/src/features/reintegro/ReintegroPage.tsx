@@ -253,6 +253,7 @@ function CasoPanel({
     razon_social: caso.razon_social ?? "",
     tipo_trabajador: caso.tipo_trabajador ?? "",
     ocupacion: caso.ocupacion ?? "",
+    verificacion_medidas: caso.verificacion_medidas == null ? "" : caso.verificacion_medidas ? "si" : "no",
   };
 
   return (
@@ -311,6 +312,10 @@ function CasoPanel({
             }
           />
           <Field label="Ocupación" value={caso.ocupacion ?? "—"} />
+          <Field
+            label="Verificación de medidas"
+            value={caso.verificacion_medidas == null ? "Sin registrar" : caso.verificacion_medidas ? "Sí" : "No"}
+          />
           <Field label="Rubro empleador" value={caso.rubro_empleador ?? "—"} />
           <div>
             <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide">

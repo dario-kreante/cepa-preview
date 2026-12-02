@@ -3606,6 +3606,14 @@ export interface components {
             reca_por_solicitar: boolean;
             /** Pendiente Remitir Isl */
             pendiente_remitir_isl: boolean;
+            /** Verificacion Medidas */
+            verificacion_medidas?: boolean | null;
+            /** Verificacion Medidas Salutem */
+            verificacion_medidas_salutem?: string | null;
+            /** Conocimiento Medidas */
+            conocimiento_medidas?: string | null;
+            /** Fecha Conocimiento Medidas */
+            fecha_conocimiento_medidas?: string | null;
         };
         /**
          * CasoReintegroCreate
@@ -3678,6 +3686,8 @@ export interface components {
             remitido_isl: boolean;
             /** Fecha Remitido Isl */
             fecha_remitido_isl?: string | null;
+            /** Verificacion Medidas */
+            verificacion_medidas?: boolean | null;
             /** Alta Medica */
             alta_medica: boolean;
             /** Fecha Alta Medica */
@@ -3719,6 +3729,8 @@ export interface components {
             tipo_trabajador?: components["schemas"]["TipoTrabajador"] | null;
             /** Ocupacion */
             ocupacion?: string | null;
+            /** Verificacion Medidas */
+            verificacion_medidas?: boolean | null;
         };
         /**
          * CierreReintegroUpdate
@@ -3979,6 +3991,10 @@ export interface components {
             proyeccion_reintegro?: string | null;
             /** Factores Riesgo */
             factores_riesgo?: string | null;
+            /** Medidas Mitigacion */
+            medidas_mitigacion?: string | null;
+            /** Verificacion Medidas */
+            verificacion_medidas?: string | null;
             /** Tipo Alta */
             tipo_alta?: string | null;
             /** Fecha Alta */
@@ -7023,7 +7039,7 @@ export interface components {
          * @description Tipos de alerta del motor: los 7 de CEPA-100 más el GAF de licencia (CEPA-075).
          * @enum {string}
          */
-        TipoAlerta: "control_medico" | "vencimiento_licencia" | "plazo_ept" | "plazo_isl" | "consentimiento_pendiente" | "receta_por_renovar" | "oda_por_vencer" | "gaf_licencia" | "licencia_en_control" | "receta_en_control" | "paciente_pendiente_folio" | "inasistencia" | "posible_encuadre" | "cita_fuera_de_oda" | "plazo_insumos_ept" | "reca_por_solicitar" | "proyeccion_reintegro" | "pendiente_remitir_isl";
+        TipoAlerta: "control_medico" | "vencimiento_licencia" | "plazo_ept" | "plazo_isl" | "consentimiento_pendiente" | "receta_por_renovar" | "oda_por_vencer" | "gaf_licencia" | "licencia_en_control" | "receta_en_control" | "paciente_pendiente_folio" | "inasistencia" | "posible_encuadre" | "cita_fuera_de_oda" | "plazo_insumos_ept" | "reca_por_solicitar" | "proyeccion_reintegro" | "pendiente_remitir_isl" | "licencia_sin_reintegro";
         /**
          * TipoAlta
          * @description Tipos de alta válidos (§7.1.3, v4 D6).
