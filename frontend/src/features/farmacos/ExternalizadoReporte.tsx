@@ -98,6 +98,8 @@ export function ExternalizadoReporte({
   const [desde, setDesde] = useState("");
   const [hasta, setHasta] = useState("");
   const [soloPaciente, setSoloPaciente] = useState(false);
+  // COR-07: CEPA aún no define si los fármacos de esquema cuentan; por defecto se incluyen.
+  const [incluirEsquema, setIncluirEsquema] = useState(true);
   const m = useReporteExternalizado();
   const excel = useDescargarExternalizadoExcel();
 
@@ -107,6 +109,7 @@ export function ExternalizadoReporte({
     fecha_desde: desde,
     fecha_hasta: hasta,
     paciente_id: soloPaciente && paciente ? paciente.id : undefined,
+    incluir_esquema: incluirEsquema,
   });
 
   async function generar() {
@@ -160,6 +163,15 @@ export function ExternalizadoReporte({
               Solo {paciente.nombre}
             </label>
           )}
+          <label className="flex h-9 items-center gap-2 text-[12.5px]">
+            <input
+              type="checkbox"
+              checked={incluirEsquema}
+              onChange={(e) => setIncluirEsquema(e.target.checked)}
+              data-testid="ext-incluir-esquema"
+            />
+            Incluir fármacos de esquema
+          </label>
           <Button
             size="sm"
             onClick={generar}

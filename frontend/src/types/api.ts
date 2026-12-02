@@ -11799,6 +11799,8 @@ export interface operations {
                 fecha_hasta: string;
                 /** @description Solo los fármacos de este paciente */
                 paciente_id?: number | null;
+                /** @description COR-07: incluir los fármacos de esquema */
+                incluir_esquema?: boolean;
             };
             header?: never;
             path?: never;
@@ -11834,6 +11836,7 @@ export interface operations {
                 /** @description Fin del período, inclusive (obligatorio) */
                 fecha_hasta: string;
                 paciente_id?: number | null;
+                incluir_esquema?: boolean;
             };
             header?: never;
             path?: never;

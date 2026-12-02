@@ -36,12 +36,13 @@ def get_farmacos_convenio(
     fecha_desde: Desde,
     fecha_hasta: Hasta,
     paciente_id: int | None = Query(None, description="Solo los fármacos de este paciente"),
+    incluir_esquema: bool = Query(True, description="COR-07: incluir los fármacos de esquema"),
     db: Session = Depends(get_db),
     current_user=Depends(_lector_farmacos),
 ) -> ReporteFarmacosConvenioResponse:
     _validar_rango(fecha_desde, fecha_hasta)
     filas = reporte_farmacos_convenio.construir_filas(
-        db, fecha_desde, fecha_hasta, paciente_id=paciente_id
+        db, fecha_desde, fecha_hasta, paciente_id=paciente_id, incluir_esquema=incluir_esquema
     )
     conteo = Counter(f.clasificacion for f in filas)
     record_audit(
@@ -63,12 +64,13 @@ def get_farmacos_convenio_excel(
     fecha_desde: Desde,
     fecha_hasta: Hasta,
     paciente_id: int | None = Query(None),
+    incluir_esquema: bool = Query(True),
     db: Session = Depends(get_db),
     current_user=Depends(_lector_farmacos),
 ) -> Response:
     _validar_rango(fecha_desde, fecha_hasta)
     filas = reporte_farmacos_convenio.construir_filas(
-        db, fecha_desde, fecha_hasta, paciente_id=paciente_id
+        db, fecha_desde, fecha_hasta, paciente_id=paciente_id, incluir_esquema=incluir_esquema
     )
     contenido = reporte_farmacos_convenio.generar_excel(filas)
     record_audit(

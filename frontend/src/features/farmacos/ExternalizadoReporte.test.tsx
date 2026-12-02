@@ -101,6 +101,23 @@ describe("ExternalizadoReporte", () => {
     expect(screen.getByTestId("ext-resumen").textContent).toContain("REVISAR: 1");
     expect(consulta!.get("fecha_desde")).toBe("2031-05-01");
     expect(consulta!.get("paciente_id")).toBeNull();
+    expect(consulta!.get("incluir_esquema")).toBeNull(); // COR-07: por defecto se incluyen
+  });
+
+  it("COR-07: puede excluir los fármacos de esquema", async () => {
+    let consulta: URLSearchParams | null = null;
+    server.use(
+      http.get(URL_REPORTE, ({ request }) => {
+        consulta = new URL(request.url).searchParams;
+        return HttpResponse.json(respuesta([]));
+      }),
+    );
+    envolver(<ExternalizadoReporte />);
+    elegirPeriodo();
+    expect((screen.getByTestId("ext-incluir-esquema") as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(screen.getByTestId("ext-incluir-esquema"));
+    fireEvent.click(screen.getByTestId("btn-generar-externalizado"));
+    await waitFor(() => expect(consulta!.get("incluir_esquema")).toBe("false"));
   });
 
   it("puede acotarse al paciente elegido", async () => {
