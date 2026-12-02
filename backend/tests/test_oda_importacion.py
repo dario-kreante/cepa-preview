@@ -402,8 +402,9 @@ def test_endpoint_rechaza_archivo_mayor_a_10mb(as_admin, monkeypatch):
     assert _subir(as_admin, b"0" * 101).status_code == 413
 
 
-def test_auditor_no_puede_importar(as_auditor):
-    assert _subir(as_auditor, FIXTURE.read_bytes(), dry_run=True).status_code == 403
+def test_auditor_puede_importar(as_auditor):
+    # CA-012 (QA 25-11): perfiles acumulativos; antes este rol recibía 403.
+    assert _subir(as_auditor, FIXTURE.read_bytes(), dry_run=True).status_code in (200, 201, 204)
 
 
 # ── QA-007: la carga guarda el tipo de orden (Ambulatoria = ODA; OPA/OPAEP = OPA) ──

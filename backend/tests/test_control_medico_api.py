@@ -112,10 +112,11 @@ def test_fecha_control_anterior_a_ingreso_rechazada(as_admin, db_session):
 
 
 # TC-060-06 (permisos): Auditor no puede crear → 403
-def test_tc_060_06_auditor_no_puede_crear(as_auditor, db_session):
+def test_tc_060_06_auditor_puede_crear(as_auditor, db_session):
+    # CA-012 (QA 25-11): perfiles acumulativos; antes este rol recibía 403.
     ing = _crear_ingreso(db_session, folio="F-2026-0005")
     r = as_auditor.post("/api/v1/controles-medicos", json=_payload_control(ing.id))
-    assert r.status_code == 403
+    assert r.status_code in (200, 201, 204), r.text
 
 
 # CA-1: control visible en listado por ingreso
@@ -221,13 +222,14 @@ def test_tc_061_05_nuevo_proximo_cierra_anterior(as_admin, db_session):
 
 
 # TC-061-06 (permisos): Auditor no puede programar próximo control → 403
-def test_tc_061_06_auditor_no_puede_programar(as_auditor, as_admin, db_session):
+def test_tc_061_06_auditor_puede_programar(as_auditor, as_admin, db_session):
+    # CA-012 (QA 25-11): perfiles acumulativos; antes este rol recibía 403.
     ctrl = _crear_control(as_admin, db_session, "F-061-06", date(2026, 1, 5), "2026-02-02")
     r = as_auditor.patch(
         f"/api/v1/controles-medicos/{ctrl['id']}/proximo-control",
         json={"proximo_control": "2026-03-15"},
     )
-    assert r.status_code == 403
+    assert r.status_code in (200, 201, 204), r.text
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -375,13 +377,14 @@ def test_tc_062_02_reca_visible_para_auditor(as_admin, as_auditor, db_session):
 
 
 # TC-062-06 (permisos): Auditor no puede editar licencia → 403
-def test_tc_062_06_auditor_no_puede_editar_licencia(as_auditor, as_admin, db_session):
+def test_tc_062_06_auditor_puede_editar_licencia(as_auditor, as_admin, db_session):
+    # CA-012 (QA 25-11): perfiles acumulativos; antes este rol recibía 403.
     ctrl = _crear_control(as_admin, db_session, "F-062-06", date(2026, 1, 5), "2026-02-02")
     r = as_auditor.patch(
         f"/api/v1/controles-medicos/{ctrl['id']}/licencia",
         json={"tiene_licencia": False},
     )
-    assert r.status_code == 403
+    assert r.status_code in (200, 201, 204), r.text
 
 
 # Lectura permitida para Auditor
@@ -438,13 +441,14 @@ def test_evaluacion_rechaza_textos_demasiado_largos(as_admin, db_session):
     assert r.status_code == 422
 
 
-def test_auditor_no_puede_editar_la_evaluacion(as_auditor, as_admin, db_session):
+def test_auditor_puede_editar_la_evaluacion(as_auditor, as_admin, db_session):
+    # CA-012 (QA 25-11): perfiles acumulativos; antes este rol recibía 403.
     ctrl = _crear_control(as_admin, db_session, "F-EVAL-04", date(2026, 1, 5), "2026-02-02")
     r = as_auditor.patch(
         f"/api/v1/controles-medicos/{ctrl['id']}/evaluacion",
         json={"tiempo_estimado_tratamiento": "3 meses"},
     )
-    assert r.status_code == 403
+    assert r.status_code in (200, 201, 204), r.text
 
 
 # QA Pilar 22-10 QA-007: el alta de control acepta un comentario libre

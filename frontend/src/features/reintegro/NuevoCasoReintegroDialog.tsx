@@ -52,6 +52,7 @@ const DEFAULT_VALUES: CasoReintegroForm = {
   razon_social: "",
   tipo_trabajador: "",
   ocupacion: "",
+  verificacion_medidas: "",
 };
 
 const selectCls =
@@ -100,6 +101,8 @@ export function NuevoCasoReintegroDialog({
             razon_social: values.razon_social || null,
             tipo_trabajador: values.tipo_trabajador || null,
             ocupacion: values.ocupacion || null,
+            verificacion_medidas:
+              values.verificacion_medidas === "si" ? true : values.verificacion_medidas === "no" ? false : null,
           },
         });
         toast.success("Caso de reintegro actualizado");
@@ -232,6 +235,21 @@ export function NuevoCasoReintegroDialog({
               )}
             </div>
           </div>
+
+          {isEdit && (
+            <div>
+              <Label htmlFor="verificacion_medidas">Verificación de medidas</Label>
+              <select
+                id="verificacion_medidas"
+                className="h-9 w-full rounded-md border bg-card px-2 text-[13px]"
+                {...register("verificacion_medidas")}
+              >
+                <option value="">Sin registrar</option>
+                <option value="si">Sí</option>
+                <option value="no">No</option>
+              </select>
+            </div>
+          )}
 
           <div>
             <Label htmlFor="ocupacion">Ocupación (opcional)</Label>

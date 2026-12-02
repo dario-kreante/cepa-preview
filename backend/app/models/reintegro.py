@@ -74,6 +74,8 @@ class CasoReintegro(Base):
     tipo_alta: Mapped[str | None] = mapped_column(String(20), nullable=True)
     observaciones: Mapped[str | None] = mapped_column(Text, nullable=True)
     # Solicitud de RECA (1490, QA-003): cuándo se pidió. El estado se deriva (ver propiedad).
+    # QA-010b (migración 1620): verificación de medidas Sí/No, se marca al editar el caso.
+    verificacion_medidas: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     fecha_solicitud_reca: Mapped[date | None] = mapped_column(Date, nullable=True)
     # Auditoría ────────────────────────────────────────────────────────────
     created_at: Mapped[datetime] = mapped_column(

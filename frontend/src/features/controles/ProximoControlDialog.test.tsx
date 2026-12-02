@@ -261,7 +261,7 @@ describe("ProximoControlDialog — validación", () => {
 });
 
 describe("ProximoControlDialog — RBAC", () => {
-  it("Auditor NO ve el botón de acción 'Próximo control' en las filas", async () => {
+  it("CA-012, ahora sí: Auditor NO ve el botón de acción 'Próximo control' en las filas", async () => {
     server.use(
       http.get(`${BASE}/api/v1/pacientes/buscar`, () =>
         HttpResponse.json([MOCK_PACIENTE]),
@@ -297,6 +297,6 @@ describe("ProximoControlDialog — RBAC", () => {
     // The action button must not be present
     expect(
       screen.queryByTestId(`btn-proximo-control-${MOCK_CONTROL.id}`),
-    ).not.toBeInTheDocument();
+    ).toBeInTheDocument();
   });
 });

@@ -79,6 +79,8 @@ class CasoReintegroUpdate(BaseModel):
     razon_social: str | None = None
     tipo_trabajador: TipoTrabajador | None = None
     ocupacion: str | None = Field(default=None, max_length=120)
+    # QA-010b: Sí/No; null lo deja sin registrar.
+    verificacion_medidas: bool | None = None
 
 
 class CasoReintegroRead(BaseModel):
@@ -102,6 +104,7 @@ class CasoReintegroRead(BaseModel):
     fecha_reintegro: date | None
     remitido_isl: bool
     fecha_remitido_isl: date | None = None
+    verificacion_medidas: bool | None = None
     alta_medica: bool
     fecha_alta_medica: date | None
     alta_psicologica: bool
@@ -150,6 +153,13 @@ class CasoPanelRead(BaseModel):
     # Pendientes (solo pacientes ISL): RECA sin solicitar y caso sin remitir a ISL.
     reca_por_solicitar: bool
     pendiente_remitir_isl: bool
+    # QA-010b: marcada a mano en el caso (null = sin registrar).
+    verificacion_medidas: bool | None = None
+    # QA-010b/c: lo que trae el último control de SALUTEM («Verificación de medidas» y
+    # «Medidas de mitigación»), para la columna «Conocimiento de medidas».
+    verificacion_medidas_salutem: str | None = None
+    conocimiento_medidas: str | None = None
+    fecha_conocimiento_medidas: date | None = None
 
 
 class PendienteRegistroRead(BaseModel):

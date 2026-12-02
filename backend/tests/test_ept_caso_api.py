@@ -86,9 +86,10 @@ def test_corresponde_ept_false(as_admin, ingreso_fixture):
 
 
 # TC-030-05: Auditor no puede crear (solo lectura) → 403
-def test_auditor_no_puede_crear(as_auditor, ingreso_fixture):
+def test_auditor_puede_crear(as_auditor, ingreso_fixture):
+    # CA-012 (QA 25-11): perfiles acumulativos; antes este rol recibía 403.
     r = as_auditor.post("/api/v1/casos-ept", json=_payload(ingreso_fixture.id))
-    assert r.status_code == 403
+    assert r.status_code in (200, 201, 204), r.text
 
 
 # TC-030-06: campo factor_riesgo vacío / inválido → 422
@@ -260,9 +261,10 @@ def test_eliminar_caso_ept_borra_dependientes_y_resuelve_alertas(
     assert traza.entity_id == str(caso_id)
 
 
-def test_auditor_no_puede_eliminar_caso_ept(as_admin, as_auditor, ingreso_fixture):
+def test_auditor_puede_eliminar_caso_ept(as_admin, as_auditor, ingreso_fixture):
+    # CA-012 (QA 25-11): perfiles acumulativos; antes este rol recibía 403.
     caso_id = as_admin.post("/api/v1/casos-ept", json=_payload(ingreso_fixture.id)).json()["id"]
-    assert as_auditor.delete(f"/api/v1/casos-ept/{caso_id}").status_code == 403
+    assert as_auditor.delete(f"/api/v1/casos-ept/{caso_id}").status_code in (200, 201, 204)
 
 
 def test_eliminar_caso_ept_inexistente_404(as_admin):

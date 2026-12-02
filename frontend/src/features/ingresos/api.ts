@@ -192,3 +192,18 @@ export async function obtenerPaciente(id: number): Promise<PacienteRead> {
   if (error || !data) throw new Error("No se pudo cargar el paciente");
   return data;
 }
+
+export type NuevoFolioCreate = components["schemas"]["NuevoFolioCreate"];
+
+/** POST /api/v1/ingresos/{id}/nuevo-folio — Q-018: nueva DIEP, cierra este folio y abre otro. */
+export async function crearNuevoFolio(ingresoId: number, body: NuevoFolioCreate): Promise<IngresoRead> {
+  const { data, error, response } = await api.POST("/api/v1/ingresos/{ingreso_id}/nuevo-folio", {
+    params: { path: { ingreso_id: ingresoId } },
+    body,
+  });
+  if (error || !data) {
+    if (response.status === 409) throw new Error(`El folio ${body.folio ?? ""} ya existe: usa otro.`);
+    throw new Error("No se pudo crear el nuevo folio.");
+  }
+  return data;
+}

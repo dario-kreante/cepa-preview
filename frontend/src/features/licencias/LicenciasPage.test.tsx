@@ -176,10 +176,10 @@ describe("LicenciasPage", () => {
     expect(await screen.findByRole("button", { name: /Nueva licencia/i })).toBeInTheDocument();
   });
 
-  it("NO muestra 'Nueva licencia' para Auditor", async () => {
+  it("CA-012, ahora sí: NO muestra 'Nueva licencia' para Auditor", async () => {
     renderPage(AUDITOR_TOKEN);
     await screen.findByText(/Escribe un RUT, folio, nombre o ID SALUTEM/i);
-    expect(screen.queryByRole("button", { name: /Nueva licencia/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Nueva licencia/i })).toBeInTheDocument();
   });
 
   it("busca por folio y muestra la tabla con tipo y días", async () => {

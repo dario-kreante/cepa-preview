@@ -173,11 +173,11 @@ describe("PatientSheet — cierre del caso (QA-011)", () => {
     expect(await screen.findByTestId("btn-reabrir-caso", {}, { timeout: 8000 })).toBeInTheDocument();
   });
 
-  it("Auditor no ve acciones de cierre ni de reapertura", async () => {
+  it("CA-012: el Auditor cierra el caso, pero reabrir sigue siendo de Coordinación", async () => {
     montar(INGRESO);
     const { unmount } = renderSheet("Auditor");
     await screen.findByTestId("estado-ingreso", {}, { timeout: 8000 });
-    expect(screen.queryByTestId("btn-cerrar-caso")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("btn-cerrar-caso")).toBeInTheDocument();
     unmount();
     montar({ ...INGRESO, estado: "cerrado", motivo_cierre: "abandono" });
     renderSheet("Auditor");
@@ -305,4 +305,47 @@ describe("PatientSheet — historial de cierres (QA-007)", () => {
     expect(anterior).toHaveTextContent("Cerrado el 11/11/2026 por coord_maria");
     expect(anterior).toHaveTextContent("Reabierto el 12/11/2026 por coord_maria — Retoma el tratamiento");
   }, 30000);
+});
+
+describe("PatientSheet — varios folios (Q-018)", () => {
+  it("elige un folio anterior y ve sus registros; crea un folio nuevo (nueva DIEP)", async () => {
+    const anterior = { ...INGRESO, id: 40, folio: "F-2026-0040", estado: "cerrado", motivo_cierre: "nueva_diep", fecha_ingreso: "2025-10-01" };
+    const pedidosLicencias: string[] = [];
+    let nuevoFolio: unknown = null;
+    server.use(
+      http.get(`${BASE}/api/v1/pacientes/:paciente_id/vista-360`, () =>
+        HttpResponse.json({
+          paciente: { id: 7, rut: "11.222.333-4", nombre: "Carmen Soto", sexo: "F", edad: 42, region: "Valparaíso" },
+          ingresos: [INGRESO, anterior],
+          farmacos: [], licencias: [], controles: [], odas: [], reintegro: [],
+        }),
+      ),
+      http.get(`${BASE}/api/v1/ingresos/:id/licencias`, ({ params }) => {
+        pedidosLicencias.push(String(params.id));
+        return HttpResponse.json([]);
+      }),
+      http.get(`${BASE}/api/v1/controles-medicos/por-ingreso/:id`, () => HttpResponse.json([])),
+      http.get(`${BASE}/api/v1/registro-farmacologico/:id/recetas`, () => HttpResponse.json([])),
+      http.get(`${BASE}/api/v1/fichas-clinicas/:folio`, () => HttpResponse.json([])),
+      http.post(`${BASE}/api/v1/ingresos/:id/nuevo-folio`, async ({ request }) => {
+        nuevoFolio = await request.json();
+        return HttpResponse.json({ ...INGRESO, id: 60, folio: "F-2026-0060" }, { status: 201 });
+      }),
+    );
+    renderSheet("Administrativo");
+
+    const lista = await screen.findByTestId("lista-folios");
+    expect(lista).toHaveTextContent("Folio F-2026-0055 (actual)");
+    expect(lista).toHaveTextContent("Nueva DIEP (folio nuevo)");
+    await userEvent.click(within(lista).getByText(/Folio F-2026-0040/));
+    expect(await screen.findByTestId("aviso-folio-anterior")).toHaveTextContent("F-2026-0040");
+    await waitFor(() => expect(pedidosLicencias).toContain("40"));
+    expect(screen.queryByTestId("btn-nuevo-folio")).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Ver folio actual" }));
+    await userEvent.click(await screen.findByTestId("btn-nuevo-folio"));
+    await userEvent.type(screen.getByLabelText("Folio nuevo (vacío = automático)"), "F-2026-0060");
+    await userEvent.click(screen.getByTestId("btn-crear-nuevo-folio"));
+    await waitFor(() => expect(nuevoFolio).toMatchObject({ folio: "F-2026-0060", tipo_derivacion: "DIEP" }));
+  });
 });

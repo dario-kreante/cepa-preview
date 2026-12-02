@@ -96,9 +96,10 @@ def test_estado_evaluacion_invalido(as_admin):
 
 
 # TC-013-06: Auditor no puede editar seguimiento -> 403
-def test_auditor_no_edita_seguimiento(as_admin, as_auditor):
+def test_auditor_edita_seguimiento(as_admin, as_auditor):
+    # CA-012 (QA 25-11): perfiles acumulativos; antes este rol recibía 403.
     ing = _ingreso(as_admin)
     r = as_auditor.put(
         f"/api/v1/ingresos/{ing['id']}/seguimiento", json={"fecha_acogida": "2026-06-02"}
     )
-    assert r.status_code == 403
+    assert r.status_code in (200, 201, 204), r.text

@@ -134,6 +134,8 @@ export function PanelReintegroGlobal({ onAbrirCaso, onRegistrar }: Props) {
                   <Th>Estado</Th>
                   <Th>Proyección</Th>
                   <Th>Fecha caso</Th>
+                  <Th>Verificación de medidas</Th>
+                  <Th>Conocimiento de medidas</Th>
                   <Th>Pendientes</Th>
                 </tr>
               </thead>
@@ -170,6 +172,31 @@ export function PanelReintegroGlobal({ onAbrirCaso, onRegistrar }: Props) {
                       )}
                     </td>
                     <td className="px-4 py-3 font-mono text-[12px]">{fmtDate(c.fecha_caso)}</td>
+                    {/* QA-010b: marcada en el caso; si no, lo que trae SALUTEM. */}
+                    <td className="px-4 py-3 text-[12.5px]" data-testid={`verificacion-${c.caso_id}`}>
+                      {c.verificacion_medidas != null ? (
+                        c.verificacion_medidas ? "Sí" : "No"
+                      ) : c.verificacion_medidas_salutem ? (
+                        <span title="Desde la ficha de SALUTEM">{c.verificacion_medidas_salutem} (SALUTEM)</span>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                    {/* QA-010c: «Medidas de mitigación» del último control de SALUTEM. */}
+                    <td className="px-4 py-3 text-[12px] max-w-[260px]" data-testid={`conocimiento-${c.caso_id}`}>
+                      {c.conocimiento_medidas ? (
+                        <>
+                          <div>{c.conocimiento_medidas}</div>
+                          {c.fecha_conocimiento_medidas && (
+                            <div className="text-[11.5px] text-muted-foreground">
+                              Control {fmtDate(c.fecha_conocimiento_medidas)}
+                            </div>
+                          )}
+                        </>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
                     <td className="px-4 py-3">
                       <Pendientes caso={c} />
                     </td>

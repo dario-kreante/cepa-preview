@@ -137,9 +137,9 @@ describe("ReportesPage — Cargar reporte ISL", () => {
     );
   });
 
-  it("el Auditor no ve el botón de carga", () => {
+  it("CA-012: el Auditor ve el botón de carga", () => {
     renderPage("/reportes?tab=odas", AUDITOR_TOKEN);
-    expect(screen.queryByTestId("btn-cargar-reporte-isl")).toBeNull();
+    expect(screen.queryByTestId("btn-cargar-reporte-isl")).not.toBeNull();
   });
 
   it("previsualiza en dry run, confirma y muestra el resumen", async () => {
@@ -390,15 +390,14 @@ describe("ReportesPage — ODA vencidas: carga, columnas, gestión, filtro y Exc
     await waitFor(() => expect((screen.getByTestId("gestion-21") as HTMLSelectElement).value).toBe("solicitada"));
   });
 
-  it("el Auditor ve la gestión pero no puede editarla", async () => {
+  it("CA-012: el Auditor edita la gestión", async () => {
     server.use(
       http.get(`${BASE}/api/v1/reportes/odas-vencidas`, () =>
         HttpResponse.json(odasVencidasResp([{ ...ODA_VENCIDA, estado_gestion: "recibida" }])),
       ),
     );
     renderPage("/reportes?tab=odas", AUDITOR_TOKEN);
-    expect((await screen.findByTestId("gestion-21")).tagName).not.toBe("SELECT");
-    expect(screen.getByTestId("gestion-21").textContent).toBe("Recibida");
+    expect((await screen.findByTestId("gestion-21")).tagName).toBe("SELECT");
   });
 
   it("filtra por programa", async () => {

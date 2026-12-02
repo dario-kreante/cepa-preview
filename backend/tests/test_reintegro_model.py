@@ -34,6 +34,7 @@ def test_caso_reintegro_tabla_y_columnas():
         "fecha_solicitud_reca",
         "ocupacion",  # 1530 (QA-010)
         "fecha_remitido_isl",  # 1530 (QA-010)
+        "verificacion_medidas",  # 1620 (QA-010b)
         "created_at",
         "updated_at",
     }

@@ -42,6 +42,10 @@ class Ingreso(Base):
     )
     folio: Mapped[str] = mapped_column(String(30), nullable=False, index=True)
     folio_manual: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    # Q-018 (migración 1620): folio anterior cuando este ingreso nació de una nueva DIEP.
+    ingreso_anterior_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("ingreso.id", name="fk_ingreso_ingreso_anterior"), nullable=True, index=True
+    )
     numero_siniestro: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)
     fecha_ingreso: Mapped[date] = mapped_column(Date, nullable=False)
     fecha_diep_diat: Mapped[date | None] = mapped_column(Date, nullable=True)

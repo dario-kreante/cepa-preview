@@ -10,8 +10,11 @@ export const MOTIVOS_CIERRE: { value: MotivoCierre; label: string }[] = [
   { value: "cambio_prestador", label: "Cambio de prestador" },
 ];
 
+/** Motivos que pone el sistema (no se eligen al cerrar a mano). */
+const MOTIVOS_SISTEMA: Record<string, string> = { nueva_diep: "Nueva DIEP (folio nuevo)" };
+
 export function etiquetaMotivo(motivo: string | null | undefined): string | null {
-  return MOTIVOS_CIERRE.find((m) => m.value === motivo)?.label ?? null;
+  return MOTIVOS_CIERRE.find((m) => m.value === motivo)?.label ?? (motivo ? MOTIVOS_SISTEMA[motivo] ?? null : null);
 }
 
 /** Etiqueta del estado del caso; un caso cerrado muestra su motivo: «Cerrado – Alta médica». */

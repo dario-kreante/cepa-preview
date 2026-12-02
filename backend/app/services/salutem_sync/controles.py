@@ -205,6 +205,9 @@ def _campos(db: Session, atencion: SalutemAtencion, ingreso: Ingreso) -> dict[st
         "numero_sesion_actual": _recortar(campo(c, "Número de sesión actual"), 20),
         "numero_sesiones_tratamiento": _recortar(campo(c, "Número de sesiones por tratamiento"), 20),
         "observaciones_reintegro": campo(c, "Observaciones para el reintegro laboral"),
+        # QA-010c
+        "medidas_mitigacion": _recortar(campo(c, "Medidas de mitigación"), 300),
+        "verificacion_medidas": _recortar(campo(c, "Verificación de medidas"), 20),
         "notas_salutem": notas_de_atencion(c),
     }
 

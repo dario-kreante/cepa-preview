@@ -75,8 +75,9 @@ def test_lista_excluye_completos_y_descartados(as_admin, db_session):
     assert r.json()[0]["primera_atencion"] is None
 
 
-def test_lista_solo_administrativo_y_coordinacion(as_auditor, as_admin, as_coordinacion):
-    assert as_auditor.get("/api/v1/pacientes/pendientes-folio").status_code == 403
+def test_lista_tambien_auditor(as_auditor, as_admin, as_coordinacion):
+    # CA-012 (QA 25-11): perfiles acumulativos; antes este rol recibía 403.
+    assert as_auditor.get("/api/v1/pacientes/pendientes-folio").status_code in (200, 201, 204)
     assert as_admin.get("/api/v1/pacientes/pendientes-folio").status_code == 200
     assert as_coordinacion.get("/api/v1/pacientes/pendientes-folio").status_code == 200
 
@@ -118,9 +119,10 @@ def test_descartar_inexistente_es_404(as_admin):
     assert as_admin.post("/api/v1/pacientes/999999/descartar", json={"motivo": "x"}).status_code == 404
 
 
-def test_descartar_auditor_es_403(as_auditor, db_session):
+def test_descartar_auditor_permitido(as_auditor, db_session):
+    # CA-012 (QA 25-11): perfiles acumulativos; antes este rol recibía 403.
     p = _borrador(db_session)
-    assert as_auditor.post(f"/api/v1/pacientes/{p.id}/descartar", json={"motivo": "x"}).status_code == 403
+    assert as_auditor.post(f"/api/v1/pacientes/{p.id}/descartar", json={"motivo": "x"}).status_code in (200, 201, 204)
 
 
 def test_buscador_incluye_borrador_y_excluye_descartado(as_auditor, db_session):

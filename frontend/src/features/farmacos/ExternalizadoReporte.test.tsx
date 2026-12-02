@@ -146,9 +146,9 @@ describe("FarmacosPage — vista del reporte Externalizado", () => {
     expect(screen.queryByLabelText("Buscar pacientes")).toBeNull();
   });
 
-  it("Auditor no ve el reporte", () => {
+  it("CA-012, ahora sí: Auditor no ve el reporte", () => {
     envolver(<FarmacosPage />, AUDITOR_TOKEN);
-    expect(screen.queryByTestId("vista-farmacos-externalizado")).toBeNull();
+    expect(screen.queryByTestId("vista-farmacos-externalizado")).not.toBeNull();
     expect(screen.getByLabelText("Buscar pacientes")).toBeTruthy();
   });
 

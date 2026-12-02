@@ -144,7 +144,7 @@ describe("Evaluación clínica del control", () => {
     expect(within(detalle).getByText("Reintegro gradual")).toBeInTheDocument();
   });
 
-  it("el detalle de la fila muestra la evaluación y las observaciones, también al Auditor", async () => {
+  it("CA-012: el detalle de la fila muestra la evaluación y las observaciones, también al Auditor", async () => {
     const user = await abrirControles(AUDITOR_TOKEN, [
       http.get(`${BASE}/api/v1/controles-medicos/por-ingreso/:ingresoId`, () =>
         HttpResponse.json([MOCK_CONTROL]),
@@ -164,8 +164,8 @@ describe("Evaluación clínica del control", () => {
     expect(within(detalle).getByText("sobrecarga y hostilidad de jefatura")).toBeInTheDocument();
     expect(within(detalle).getByText("Paciente con ánimo bajo.")).toBeInTheDocument();
 
-    // RBAC: sin botón de edición para el Auditor.
-    expect(screen.queryByTestId(`btn-evaluacion-${MOCK_CONTROL.id}`)).not.toBeInTheDocument();
+    // CA-012: el Auditor también edita la evaluación.
+    expect(screen.queryByTestId(`btn-evaluacion-${MOCK_CONTROL.id}`)).toBeInTheDocument();
   });
 
   it("un campo sin dato se muestra como guion", async () => {

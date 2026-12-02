@@ -71,6 +71,8 @@ class MotivoCierre(str, Enum):
     ABANDONO = "abandono"
     DESISTE_PROCESO = "desiste_proceso"
     CAMBIO_PRESTADOR = "cambio_prestador"
+    # Q-018 (QA 25-11): el caso sigue con un folio nuevo (nueva DIEP); este folio se cierra.
+    NUEVA_DIEP = "nueva_diep"
 
 
 class TipoAlta(str, Enum):

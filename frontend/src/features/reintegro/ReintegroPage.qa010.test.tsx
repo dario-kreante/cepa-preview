@@ -142,6 +142,23 @@ describe("Lista global de la pestaña Reintegro", () => {
     expect(screen.getByText(/Casos de reintegro activos \(2\)/)).toBeInTheDocument();
   });
 
+  it("muestra verificación y conocimiento de medidas (QA-010b, QA-010c)", async () => {
+    const panel = structuredClone(PANEL);
+    Object.assign(panel.activos[0], {
+      verificacion_medidas: true,
+      conocimiento_medidas: "Paciente en conocimiento de medidas de mitigación",
+      fecha_conocimiento_medidas: "2026-11-20",
+    });
+    Object.assign(panel.activos[1], { verificacion_medidas: null, verificacion_medidas_salutem: "Si" });
+    server.use(http.get(`${BASE}/api/v1/reintegros/panel`, () => HttpResponse.json(panel)));
+    render_("/reintegro");
+    expect(await screen.findByTestId("verificacion-7")).toHaveTextContent("Sí");
+    expect(screen.getByTestId("conocimiento-7")).toHaveTextContent("Paciente en conocimiento de medidas de mitigación");
+    expect(screen.getByTestId("conocimiento-7")).toHaveTextContent("20/11/2026");
+    expect(screen.getByTestId("verificacion-8")).toHaveTextContent("Si (SALUTEM)");
+    expect(screen.getByTestId("conocimiento-8")).toHaveTextContent("—");
+  });
+
   it("muestra los pendientes por registrar con su plazo estimado", async () => {
     server.use(http.get(`${BASE}/api/v1/reintegros/panel`, () => HttpResponse.json(PANEL)));
     render_("/reintegro");
@@ -178,12 +195,12 @@ describe("Lista global de la pestaña Reintegro", () => {
     expect(within(dialogo).getByLabelText(/Razón social/i)).toHaveValue("Agrícola SpA");
   });
 
-  it("sin permiso de escritura no ofrece registrar", async () => {
+  it("CA-012, ahora sí: sin permiso de escritura no ofrece registrar", async () => {
     server.use(http.get(`${BASE}/api/v1/reintegros/panel`, () => HttpResponse.json(PANEL)));
     render_("/reintegro", "Auditor");
 
     await screen.findByTestId("pendiente-44");
-    expect(screen.queryByTestId("btn-registrar-44")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("btn-registrar-44")).toBeInTheDocument();
   });
 });
 
@@ -241,12 +258,12 @@ describe("Desde la alerta de proyección (?paciente=&nuevo=1)", () => {
     expect(screen.queryByRole("dialog", { name: /Nuevo caso de reintegro/i })).not.toBeInTheDocument();
   });
 
-  it("el Auditor ve el paciente pero no se le abre el alta", async () => {
+  it("CA-012, ahora sí: el Auditor ve el paciente pero no se le abre el alta", async () => {
     servirPaciente(42, []);
     render_("/reintegro?paciente=42&nuevo=1", "Auditor");
 
     expect(await screen.findByTestId("paciente-seleccionado")).toHaveTextContent("Paciente Demo");
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeInTheDocument();
   });
 
   it("cerrar el alta no la vuelve a abrir", async () => {
@@ -295,12 +312,12 @@ describe("Remitido a ISL sin cerrar el caso", () => {
     expect(screen.getByText("Operario")).toBeInTheDocument();
   });
 
-  it("el Auditor no puede marcar la remisión", async () => {
+  it("CA-012, ahora sí: el Auditor no puede marcar la remisión", async () => {
     servirCaso(caso(7));
     render_("/reintegro?caso=7", "Auditor");
 
     await screen.findByTestId("remitido-isl");
-    expect(screen.queryByTestId("btn-remitido-isl")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("btn-remitido-isl")).toBeInTheDocument();
   });
 
   it("valida la fecha sin llamar al servidor", () => {

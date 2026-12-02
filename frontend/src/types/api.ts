@@ -320,6 +320,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ingresos/{ingreso_id}/nuevo-folio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Crear Nuevo Folio
+         * @description Q-018: nueva DIEP → cierra este folio («Nueva DIEP») y abre otro ingreso del mismo
+         *     paciente. Los registros del folio anterior no se mueven ni se pierden.
+         */
+        post: operations["crear_nuevo_folio_api_v1_ingresos__ingreso_id__nuevo_folio_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ingresos/{ingreso_id}/seguimiento": {
         parameters: {
             query?: never;
@@ -3585,6 +3606,14 @@ export interface components {
             reca_por_solicitar: boolean;
             /** Pendiente Remitir Isl */
             pendiente_remitir_isl: boolean;
+            /** Verificacion Medidas */
+            verificacion_medidas?: boolean | null;
+            /** Verificacion Medidas Salutem */
+            verificacion_medidas_salutem?: string | null;
+            /** Conocimiento Medidas */
+            conocimiento_medidas?: string | null;
+            /** Fecha Conocimiento Medidas */
+            fecha_conocimiento_medidas?: string | null;
         };
         /**
          * CasoReintegroCreate
@@ -3657,6 +3686,8 @@ export interface components {
             remitido_isl: boolean;
             /** Fecha Remitido Isl */
             fecha_remitido_isl?: string | null;
+            /** Verificacion Medidas */
+            verificacion_medidas?: boolean | null;
             /** Alta Medica */
             alta_medica: boolean;
             /** Fecha Alta Medica */
@@ -3698,6 +3729,8 @@ export interface components {
             tipo_trabajador?: components["schemas"]["TipoTrabajador"] | null;
             /** Ocupacion */
             ocupacion?: string | null;
+            /** Verificacion Medidas */
+            verificacion_medidas?: boolean | null;
         };
         /**
          * CierreReintegroUpdate
@@ -3958,6 +3991,10 @@ export interface components {
             proyeccion_reintegro?: string | null;
             /** Factores Riesgo */
             factores_riesgo?: string | null;
+            /** Medidas Mitigacion */
+            medidas_mitigacion?: string | null;
+            /** Verificacion Medidas */
+            verificacion_medidas?: string | null;
             /** Tipo Alta */
             tipo_alta?: string | null;
             /** Fecha Alta */
@@ -5106,6 +5143,8 @@ export interface components {
             folio: string;
             /** Folio Manual */
             folio_manual: boolean;
+            /** Ingreso Anterior Id */
+            ingreso_anterior_id?: number | null;
             /** Numero Siniestro */
             numero_siniestro: string | null;
             /**
@@ -5462,7 +5501,7 @@ export interface components {
          * @description Motivo con que se cierra un caso (QA-011). Lista propia, separada de ``TipoAlta``.
          * @enum {string}
          */
-        MotivoCierre: "reca_ec" | "alta_medica" | "alta_administrativa" | "abandono" | "desiste_proceso" | "cambio_prestador";
+        MotivoCierre: "reca_ec" | "alta_medica" | "alta_administrativa" | "abandono" | "desiste_proceso" | "cambio_prestador" | "nueva_diep";
         /**
          * NotaSalutemControl
          * @description Una nota que el equipo agregó a la atención en SALUTEM (p. ej. un addendum).
@@ -5479,6 +5518,31 @@ export interface components {
              * @default false
              */
             es_addendum: boolean;
+        };
+        /**
+         * NuevoFolioCreate
+         * @description Q-018 (QA 25-11): nueva DIEP del mismo paciente → ingreso nuevo con otro folio.
+         *
+         *     El ingreso actual se cierra («Nueva DIEP») con todos sus registros; el nuevo copia los
+         *     datos del caso (programa, tipo de ingreso, modelo, convenio, razón social).
+         */
+        NuevoFolioCreate: {
+            /**
+             * Folio
+             * @description Vacío = folio automático
+             */
+            folio?: string | null;
+            /**
+             * Fecha Ingreso
+             * Format: date
+             */
+            fecha_ingreso: string;
+            /** @default DIEP */
+            tipo_derivacion: components["schemas"]["TipoDerivacion"];
+            /** Fecha Diep Diat */
+            fecha_diep_diat?: string | null;
+            /** Numero Siniestro */
+            numero_siniestro?: string | null;
         };
         /** ODAEstadoItem */
         ODAEstadoItem: {
@@ -6977,7 +7041,7 @@ export interface components {
          * @description Tipos de alerta del motor: los 7 de CEPA-100 más el GAF de licencia (CEPA-075).
          * @enum {string}
          */
-        TipoAlerta: "control_medico" | "vencimiento_licencia" | "plazo_ept" | "plazo_isl" | "consentimiento_pendiente" | "receta_por_renovar" | "oda_por_vencer" | "gaf_licencia" | "licencia_en_control" | "receta_en_control" | "paciente_pendiente_folio" | "inasistencia" | "posible_encuadre" | "cita_fuera_de_oda" | "plazo_insumos_ept" | "reca_por_solicitar" | "proyeccion_reintegro" | "pendiente_remitir_isl";
+        TipoAlerta: "control_medico" | "vencimiento_licencia" | "plazo_ept" | "plazo_isl" | "consentimiento_pendiente" | "receta_por_renovar" | "oda_por_vencer" | "gaf_licencia" | "licencia_en_control" | "receta_en_control" | "paciente_pendiente_folio" | "inasistencia" | "posible_encuadre" | "cita_fuera_de_oda" | "plazo_insumos_ept" | "reca_por_solicitar" | "proyeccion_reintegro" | "pendiente_remitir_isl" | "licencia_sin_reintegro";
         /**
          * TipoAlta
          * @description Tipos de alta válidos (§7.1.3, v4 D6).
@@ -7970,6 +8034,41 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IngresoRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    crear_nuevo_folio_api_v1_ingresos__ingreso_id__nuevo_folio_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ingreso_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NuevoFolioCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };

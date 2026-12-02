@@ -111,10 +111,11 @@ def test_filtro_por_paciente_y_resumen(as_coordinacion, db_session):
     assert resumen == {"Convenio 002": 1, "Convenio 001": 0, "REVISAR": 0, "Fuera de convenio": 0}
 
 
-def test_solo_coordinacion_y_administrativo(as_admin, as_auditor):
+def test_tambien_auditor(as_admin, as_auditor):
+    # CA-012 (QA 25-11): perfiles acumulativos; antes este rol recibía 403.
     assert as_admin.get(URL, params=PERIODO).status_code == 200
-    assert as_auditor.get(URL, params=PERIODO).status_code == 403
-    assert as_auditor.get(f"{URL}/excel", params=PERIODO).status_code == 403
+    assert as_auditor.get(URL, params=PERIODO).status_code in (200, 201, 204)
+    assert as_auditor.get(f"{URL}/excel", params=PERIODO).status_code in (200, 201, 204)
 
 
 def test_fechas_obligatorias_y_rango_valido(as_coordinacion):

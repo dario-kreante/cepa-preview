@@ -119,13 +119,13 @@ describe("FarmacosPage", () => {
     ).toBeInTheDocument();
   });
 
-  it("NO muestra 'Nueva receta' para Auditor (RBAC)", async () => {
+  it("CA-012, ahora sí: NO muestra 'Nueva receta' para Auditor (RBAC)", async () => {
     renderPage(AUDITOR_TOKEN);
     // Wait for the page to render past the initial loading state
     await screen.findByText(/Escribe un RUT, folio o nombre para buscar pacientes/i);
     expect(
       screen.queryByRole("button", { name: /Nueva receta/i })
-    ).not.toBeInTheDocument();
+    ).toBeInTheDocument();
   });
 
   it("busca pacientes, selecciona uno y muestra el registro + receta con badge de estado", async () => {

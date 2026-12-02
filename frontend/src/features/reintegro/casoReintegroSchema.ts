@@ -53,6 +53,8 @@ export const casoReintegroSchema = z.object({
   tipo_trabajador: z.enum(TIPO_TRABAJADOR_VALUES).or(z.literal("")),
   // QA-010: ocupación del trabajador (opcional; se precarga de un caso anterior o de SALUTEM).
   ocupacion: z.string().trim().max(120, "Máximo 120 caracteres").optional(),
+  // QA-010b: verificación de medidas Sí/No («» = sin registrar). Solo al editar el caso.
+  verificacion_medidas: z.enum(["si", "no", ""]).optional(),
 });
 
 /** Alta: además exige el tipo de trabajador (los casos previos pueden no tenerlo). */

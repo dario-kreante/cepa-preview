@@ -99,8 +99,9 @@ def test_ingreso_inexistente_da_404(as_admin):
     assert r.status_code == 404
 
 
-def test_coordinacion_y_auditor_no_pueden_corregir_el_folio(as_admin, as_coordinacion, as_auditor):
+def test_coordinacion_y_auditor_pueden_corregir_el_folio(as_admin, as_coordinacion, as_auditor):
+    # CA-012 (QA 25-11): perfiles acumulativos; antes este rol recibía 403.
     ingreso = _crear_ingreso(as_admin)
     for cliente in (as_coordinacion, as_auditor):
         r = cliente.put(f"/api/v1/ingresos/{ingreso['id']}/folio", json={"folio": "F-X"})
-        assert r.status_code == 403
+        assert r.status_code in (200, 201, 204), r.text

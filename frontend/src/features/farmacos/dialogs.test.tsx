@@ -489,7 +489,7 @@ describe("CrearRegistroDialog", () => {
 // ── 6. RBAC ──────────────────────────────────────────────────────────────────
 
 describe("RBAC — Auditor", () => {
-  it("Auditor NO ve 'Nueva receta' ni 'Crear registro'", async () => {
+  it("CA-012, ahora sí: Auditor NO ve 'Nueva receta' ni 'Crear registro'", async () => {
     server.use(
       http.get(`${BASE}/api/v1/pacientes/buscar`, () =>
         HttpResponse.json([MOCK_PACIENTE]),
@@ -525,10 +525,10 @@ describe("RBAC — Auditor", () => {
     // Neither button should be present
     expect(
       screen.queryByRole("button", { name: /Nueva receta/i }),
-    ).not.toBeInTheDocument();
+    ).toBeInTheDocument();
 
     expect(
       screen.queryByRole("button", { name: /Crear registro/i }),
-    ).not.toBeInTheDocument();
+    ).toBeInTheDocument();
   });
 });

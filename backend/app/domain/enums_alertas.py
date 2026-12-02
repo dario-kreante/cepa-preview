@@ -40,6 +40,8 @@ class TipoAlerta(str, Enum):
     PROYECCION_REINTEGRO = "proyeccion_reintegro"
     # QA-010 (23-11): caso de reintegro de un paciente ISL que lleva días sin remitirse a ISL.
     PENDIENTE_REMITIR_ISL = "pendiente_remitir_isl"
+    # QA-010a (25-11): paciente en tratamiento, sin reintegro, con N o más días de licencia.
+    LICENCIA_SIN_REINTEGRO = "licencia_sin_reintegro"
 
 
 class EstadoAlerta(str, Enum):

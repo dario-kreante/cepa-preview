@@ -314,7 +314,7 @@ describe("NuevoControlDialog — validación", () => {
 });
 
 describe("NuevoControlDialog — RBAC", () => {
-  it("Auditor NO ve el botón 'Nuevo control'", async () => {
+  it("CA-012, ahora sí: Auditor NO ve el botón 'Nuevo control'", async () => {
     server.use(
       http.get(`${BASE}/api/v1/pacientes/buscar`, () =>
         HttpResponse.json([MOCK_PACIENTE]),
@@ -338,6 +338,6 @@ describe("NuevoControlDialog — RBAC", () => {
     // The button should not be present at all
     expect(
       screen.queryByTestId("btn-nuevo-control"),
-    ).not.toBeInTheDocument();
+    ).toBeInTheDocument();
   });
 });

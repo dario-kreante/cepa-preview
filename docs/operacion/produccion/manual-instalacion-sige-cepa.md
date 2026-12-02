@@ -341,7 +341,9 @@ El frontend se compila con `VITE_API_BASE_URL` vacío. Así llama a la API por l
 ## 8. Base de datos y arranque de la aplicación
 
 ### 8.1 Crear o actualizar el esquema
-Las migraciones crean el esquema completo: 48 tablas, más los datos iniciales que necesita el sistema (tramos GAF, plazos y festivos de las alertas, catálogos de fármacos). Los convenios no se cargan aquí: son un espejo del catálogo de SALUTEM y llegan con la sincronización.
+En la instalación inicial de PROD, el DBA crea el esquema con los scripts de `ops/produccion/sql/` (ver el documento *Paso a producción*, punto 2.1), y este comando solo confirma la versión. En dev, QA y en las actualizaciones futuras de PROD se usa `alembic upgrade head`.
+
+Las migraciones crean el esquema completo: 52 tablas, más los datos iniciales que necesita el sistema (tramos GAF, plazos y festivos de las alertas, catálogos de fármacos). Los convenios no se cargan aquí: son un espejo del catálogo de SALUTEM y llegan con la sincronización.
 ```bash
 cd ~/sige-cepa/backend
 export LD_LIBRARY_PATH=$HOME/opt/instantclient_19_26

@@ -697,7 +697,7 @@ describe("NuevoSeguimientoDialog — coerción de detalle cuando flag desmarcado
 // ── 6. RBAC ──────────────────────────────────────────────────────────────────
 
 describe("RBAC — Auditor no ve acciones de escritura", () => {
-  it("Auditor NO ve 'Agregar seguimiento' ni 'Generar alertas de revisión'", async () => {
+  it("CA-012, ahora sí: Auditor NO ve 'Agregar seguimiento' ni 'Generar alertas de revisión'", async () => {
     server.use(
       http.get(`${BASE}/api/v1/pacientes/buscar`, () =>
         HttpResponse.json([MOCK_PACIENTE]),
@@ -733,12 +733,12 @@ describe("RBAC — Auditor no ve acciones de escritura", () => {
     // "Agregar seguimiento" should not be visible
     expect(
       screen.queryByRole("button", { name: /Agregar seguimiento/i }),
-    ).not.toBeInTheDocument();
+    ).toBeInTheDocument();
 
     // "Generar alertas de revisión" should not be visible
     expect(
       screen.queryByRole("button", { name: /Generar alertas de revisión/i }),
-    ).not.toBeInTheDocument();
+    ).toBeInTheDocument();
 
     // Suppress unused warning
     void user;

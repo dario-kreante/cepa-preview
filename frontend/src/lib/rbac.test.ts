@@ -2,18 +2,19 @@ import { describe, expect, it } from "vitest";
 import { puedeEscribir, puedeEscribirEpt, puedeVerAuditoria, tieneRol } from "./rbac";
 
 describe("rbac", () => {
-  it("Administrativo y Coordinacion pueden escribir; Auditor no", () => {
+  it("CA-012: los tres perfiles hacen funciones administrativas", () => {
     expect(puedeEscribir("Administrativo")).toBe(true);
     expect(puedeEscribir("Coordinacion")).toBe(true);
-    expect(puedeEscribir("Auditor")).toBe(false);
+    expect(puedeEscribir("Auditor")).toBe(true);
+    expect(puedeEscribir(null)).toBe(false);
   });
 });
 
 describe("puedeEscribirEpt", () => {
-  it("solo Administrativo puede escribir EPT", () => {
+  it("CA-012: escribe EPT quien tiene funciones administrativas", () => {
     expect(puedeEscribirEpt("Administrativo")).toBe(true);
-    expect(puedeEscribirEpt("Coordinacion")).toBe(false);
-    expect(puedeEscribirEpt("Auditor")).toBe(false);
+    expect(puedeEscribirEpt("Coordinacion")).toBe(true);
+    expect(puedeEscribirEpt("Auditor")).toBe(true);
     expect(puedeEscribirEpt(null)).toBe(false);
     expect(puedeEscribirEpt(undefined)).toBe(false);
   });
@@ -27,8 +28,12 @@ describe("Superadmin", () => {
     expect(tieneRol("Superadmin", "Administrativo")).toBe(true);
   });
 
-  it("los demás roles solo pasan con su propio rol", () => {
-    expect(tieneRol("Coordinacion", "Administrativo")).toBe(false);
+  it("CA-012: perfiles acumulativos", () => {
+    expect(tieneRol("Coordinacion", "Administrativo")).toBe(true);
+    expect(tieneRol("Coordinacion", "Auditor")).toBe(true);
+    expect(tieneRol("Auditor", "Administrativo")).toBe(true);
+    expect(tieneRol("Auditor", "Coordinacion")).toBe(false);
+    expect(tieneRol("Administrativo", "Auditor")).toBe(false);
     expect(tieneRol("Administrativo", "Administrativo")).toBe(true);
     expect(tieneRol(null, "Coordinacion")).toBe(false);
   });

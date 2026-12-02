@@ -103,8 +103,8 @@ def test_imed_payload_invalido_devuelve_422(as_admin, monkeypatch):
     app.config.get_settings.cache_clear()
 
 
-def test_imed_sin_permiso_devuelve_403(as_auditor, monkeypatch):
-    """TC-122-04: token sin scope IMED (Auditor solo lectura) → 403."""
+def test_imed_auditor_con_permiso(as_auditor, monkeypatch):
+    # CA-012 (QA 25-11): perfiles acumulativos; antes 403. Aquí el recurso no existe: pasa la autorización y responde 404, no 403.
     monkeypatch.setenv("IMED_ENABLED", "true")
     import app.config
 
@@ -114,7 +114,7 @@ def test_imed_sin_permiso_devuelve_403(as_auditor, monkeypatch):
         "/api/v1/imed/licencias",
         json={"folio": "F-2026-0001", "tipo": "licencia_medica", "datos": {}},
     )
-    assert r.status_code == 403
+    assert r.status_code == 404, r.text
 
     app.config.get_settings.cache_clear()
 

@@ -52,6 +52,31 @@ def _proyecciones_recientes(db: Session, ingreso_ids: set[int]) -> dict[int, tup
     return resultado
 
 
+def _medidas_recientes(db: Session, ingreso_ids: set[int]) -> dict[int, dict[str, Any]]:
+    """QA-010b/c: último valor de «Medidas de mitigación» y «Verificación de medidas» de los
+    controles de cada ingreso (cada campo por separado: un control puede traer solo uno)."""
+    resultado: dict[int, dict[str, Any]] = {}
+    for lote in lotes(ingreso_ids):
+        filas = db.execute(
+            select(
+                ControlMedico.ingreso_id, ControlMedico.medidas_mitigacion,
+                ControlMedico.verificacion_medidas, ControlMedico.fecha_control,
+            )
+            .where(
+                ControlMedico.ingreso_id.in_(lote),
+                (ControlMedico.medidas_mitigacion.is_not(None)) | (ControlMedico.verificacion_medidas.is_not(None)),
+            )
+            .order_by(ControlMedico.fecha_control, ControlMedico.id)
+        )
+        for ingreso_id, medidas, verificacion, fecha in filas:
+            d = resultado.setdefault(ingreso_id, {})
+            if medidas:
+                d["conocimiento"], d["fecha"] = medidas, fecha
+            if verificacion:
+                d["verificacion"] = verificacion
+    return resultado
+
+
 def _casos_activos(db: Session) -> list[CasoPanelRead]:
     filas = db.execute(
         select(
@@ -70,6 +95,7 @@ def _casos_activos(db: Session) -> list[CasoPanelRead]:
         .order_by(CasoReintegro.fecha_caso.desc(), CasoReintegro.id.desc())
     ).all()
     proyecciones = _proyecciones_recientes(db, {f[0].ingreso_id for f in filas})
+    medidas = _medidas_recientes(db, {f[0].ingreso_id for f in filas})
     activos = []
     for caso, paciente_id, folio, nombre, rut, es_isl, con_reca in filas:
         proyeccion, fecha_proyeccion = proyecciones.get(caso.ingreso_id, (None, None))
@@ -90,6 +116,10 @@ def _casos_activos(db: Session) -> list[CasoPanelRead]:
                 estado_solicitud_reca=estado_reca,
                 reca_por_solicitar=bool(es_isl) and estado_reca.value == "pendiente",
                 pendiente_remitir_isl=bool(es_isl) and not caso.remitido_isl,
+                verificacion_medidas=caso.verificacion_medidas,
+                verificacion_medidas_salutem=medidas.get(caso.ingreso_id, {}).get("verificacion"),
+                conocimiento_medidas=medidas.get(caso.ingreso_id, {}).get("conocimiento"),
+                fecha_conocimiento_medidas=medidas.get(caso.ingreso_id, {}).get("fecha"),
             )
         )
     return activos

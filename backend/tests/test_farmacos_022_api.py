@@ -148,7 +148,8 @@ def test_no_alerta_para_revision_a_6_dias(as_admin):
 
 
 # TC-022-06: Auditor no puede crear ni generar alertas → 403
-def test_auditor_no_puede_crear_receta(as_auditor, as_admin):
+def test_auditor_puede_crear_receta(as_auditor, as_admin):
+    # CA-012 (QA 25-11): perfiles acumulativos; antes este rol recibía 403.
     ingreso_id, _ = _setup_registro(as_admin, rut="88.888.888-8")
     r = as_auditor.post(
         f"/api/v1/registro-farmacologico/{ingreso_id}/recetas",
@@ -158,7 +159,7 @@ def test_auditor_no_puede_crear_receta(as_auditor, as_admin):
             "marca_medicamento": "X",
         },
     )
-    assert r.status_code == 403
+    assert r.status_code in (200, 201, 204), r.text
 
 
 # TC-022-06: Auditor puede listar recetas → 200

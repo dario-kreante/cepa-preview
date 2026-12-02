@@ -58,14 +58,35 @@ def get_current_user(
     )
 
 
+# CA-012 (QA 25-11-2026): perfiles acumulativos. Cada rol incluye los permisos de los que
+# están por debajo: Auditor = auditoría + funciones administrativas; Coordinación = las suyas +
+# auditoría + administrativas; Superadmin = todo.
+ROLES_INCLUIDOS: dict[str, frozenset[str]] = {
+    "Administrativo": frozenset({"Administrativo"}),
+    "Auditor": frozenset({"Auditor", "Administrativo"}),
+    "Coordinacion": frozenset({"Coordinacion", "Auditor", "Administrativo"}),
+}
+
+
+def roles_efectivos(rol: str) -> frozenset[str]:
+    """Los roles cuyos permisos tiene ``rol`` (él mismo y los que incluye)."""
+    return ROLES_INCLUIDOS.get(rol, frozenset({rol}))
+
+
+def tiene_rol(rol: str, *roles: str) -> bool:
+    return rol == ROL_SUPERADMIN or bool(roles_efectivos(rol) & set(roles))
+
+
 def require_role(*roles: str):
     """Dependencia que exige que el usuario autenticado tenga uno de los roles dados (403 si no).
 
-    Superadmin pasa siempre: tiene todos los permisos de los demás roles.
+    Superadmin pasa siempre. Desde CA-012 los perfiles son acumulativos (``ROLES_INCLUIDOS``):
+    un Auditor pasa donde se pide Administrativo, y Coordinación donde se pide Auditor o
+    Administrativo.
     """
 
     def _checker(user: CurrentUser = Depends(get_current_user)) -> CurrentUser:
-        if user.role != ROL_SUPERADMIN and user.role not in roles:
+        if not tiene_rol(user.role, *roles):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="No tiene permisos para esta operación",

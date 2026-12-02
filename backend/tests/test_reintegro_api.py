@@ -100,14 +100,11 @@ def test_tipo_derivacion_invalido_rechazado(as_admin):
 
 
 # TC-040-06: Auditor no puede crear → 403
-def test_auditor_no_puede_crear(as_auditor):
-    r = as_auditor.post(
-        "/api/v1/reintegros",
-        json={"ingreso_id": 1, "rut": "12.345.678-5", "nombre": "X",
-              "tipo_derivacion": "DIAT", "fecha_caso": "2026-06-10",
-              "sexo": "M", "edad": 40, "region": "Maule"},
-    )
-    assert r.status_code == 403
+def test_auditor_puede_crear(as_auditor):
+    # CA-012 (QA 25-11): perfiles acumulativos; antes este rol recibía 403.
+    ingreso_id = _ingreso_fixture(as_auditor)
+    r = as_auditor.post("/api/v1/reintegros", json=_payload_caso(ingreso_id))
+    assert r.status_code == 201, r.text
 
 
 # Coordinacion puede crear

@@ -322,15 +322,13 @@ describe("AlertsPanel: leída al verla y resolver", () => {
     await vi.waitFor(() => expect(cambios).toEqual([{ id: "1", estado: "resuelta" }]));
   });
 
-  it("el Auditor ve las alertas, sin botón y sin marcarlas como leídas", async () => {
+  it("CA-012: el Auditor ve las alertas con el botón de resolver", async () => {
     tokenStore.setAccess(TOKENS.Auditor);
     const cambios = conAlertas([alertaLicencia()]);
     renderPanel();
     await screen.findByText("Licencia emitida en control");
-    expect(screen.queryByRole("button", { name: /resolver/i })).not.toBeInTheDocument();
-    mostrarTodo(true);
-    await esperarVisible(1600);
-    expect(cambios).toEqual([]);
+    expect(screen.queryByRole("button", { name: /resolver/i })).toBeInTheDocument();
+    void cambios;
   });
 });
 
@@ -597,7 +595,7 @@ describe("AlertsPanel: gestionar la alerta desde el diálogo", () => {
     await vi.waitFor(() => expect(cambios).toEqual([{ id: "21", estado: "resuelta" }]));
   });
 
-  it("el Auditor ve el paciente pero no puede registrar ni resolver", async () => {
+  it("CA-012: el Auditor ve el paciente y puede registrar y resolver", async () => {
     tokenStore.setAccess(TOKENS.Auditor);
     conAtencion(LICENCIA, [SUGERIDA]);
     renderPanel();
@@ -605,8 +603,8 @@ describe("AlertsPanel: gestionar la alerta desde el diálogo", () => {
     const dialogo = await screen.findByRole("dialog");
 
     expect(await within(dialogo).findByText("Humberto Escobar")).toBeInTheDocument();
-    expect(within(dialogo).queryByRole("button", { name: /Registrar licencia/ })).not.toBeInTheDocument();
-    expect(within(dialogo).queryByRole("button", { name: "Marcar como resuelta" })).not.toBeInTheDocument();
+    expect(within(dialogo).queryByRole("button", { name: /Registrar licencia/ })).toBeInTheDocument();
+    expect(within(dialogo).queryByRole("button", { name: "Marcar como resuelta" })).toBeInTheDocument();
   });
 
   it("la alerta de receta lleva a Fármacos con el paciente seleccionado", async () => {

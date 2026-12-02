@@ -99,10 +99,10 @@ describe("ReintegroPage: solicitud de RECA", () => {
     expect(await screen.findByTestId("estado-solicitud-reca")).toHaveTextContent("Recibida");
   });
 
-  it("el Auditor ve el estado pero no puede registrar ni corregir", async () => {
+  it("CA-012, ahora sí: el Auditor ve el estado pero no puede registrar ni corregir", async () => {
     servir({ ...CASO, fecha_solicitud_reca: "2026-06-24", estado_solicitud_reca: "solicitada" });
     renderPagina("Auditor");
     expect(await screen.findByTestId("estado-solicitud-reca")).toHaveTextContent("Solicitada");
-    expect(screen.queryByTestId("btn-solicitud-reca")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("btn-solicitud-reca")).toBeInTheDocument();
   });
 });

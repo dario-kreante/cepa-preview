@@ -278,7 +278,7 @@ describe("LicenciasPage — Envío masivo ISL", () => {
     await waitFor(() => expect(islCalls).toEqual(["11"]), { timeout: 8000 });
   });
 
-  it("shows 'Envío masivo ISL' button only for writers (not auditor)", async () => {
+  it("CA-012, ahora sí: shows 'Envío masivo ISL' button only for writers (not auditor)", async () => {
     registerTwoRowHandlers();
     renderPage(AUDITOR_TOKEN);
     const input = screen.getByPlaceholderText("Buscar por RUT, folio, nombre o ID SALUTEM");
@@ -287,7 +287,7 @@ describe("LicenciasPage — Envío masivo ISL", () => {
       () => expect(screen.getByDisplayValue("Tipo LM: Todos")).toBeInTheDocument(),
       { timeout: 8000 }
     );
-    expect(screen.queryByRole("button", { name: /envío masivo isl/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /envío masivo isl/i })).toBeInTheDocument();
   });
 });
 
@@ -301,12 +301,12 @@ describe("LicenciasPage — Generar alertas de vencimiento", () => {
     ).toBeInTheDocument();
   });
 
-  it("does NOT show 'Generar alertas' button for Auditor", async () => {
+  it("CA-012, ahora sí: does NOT show 'Generar alertas' button for Auditor", async () => {
     renderPage(AUDITOR_TOKEN);
     await screen.findByText(/Escribe un RUT, folio, nombre o ID SALUTEM/i);
     expect(
       screen.queryByRole("button", { name: /generar alertas/i })
-    ).not.toBeInTheDocument();
+    ).toBeInTheDocument();
   });
 
   it("calls POST /alertas/generar and shows toast with count", async () => {

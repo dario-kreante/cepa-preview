@@ -147,12 +147,13 @@ def test_numero_reca_duplicado_rechazado(as_admin):
 
 
 # TC-041-06: Auditor no puede editar medidas → 403
-def test_auditor_no_puede_crear_reca(as_auditor):
+def test_auditor_puede_crear_reca(as_auditor):
+    # CA-012 (QA 25-11): perfiles acumulativos; antes 403. Aquí el recurso no existe: pasa la autorización y responde 404, no 403.
     r = as_auditor.post(
         "/api/v1/reintegros/1/reca",
         json=_payload_reca(),
     )
-    assert r.status_code == 403
+    assert r.status_code == 404, r.text
 
 
 # Actualizar medidas via PATCH

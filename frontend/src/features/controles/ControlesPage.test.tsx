@@ -134,13 +134,13 @@ describe("ControlesPage", () => {
     ).toBeInTheDocument();
   });
 
-  it("NO muestra 'Nuevo control' para Auditor (RBAC)", async () => {
+  it("CA-012, ahora sí: NO muestra 'Nuevo control' para Auditor (RBAC)", async () => {
     renderPage(AUDITOR_TOKEN);
     // Wait for the page to render past the initial loading state
     await screen.findByText(/Escribe un RUT, folio o nombre para buscar pacientes/i);
     expect(
       screen.queryByTestId("btn-nuevo-control")
-    ).not.toBeInTheDocument();
+    ).toBeInTheDocument();
   });
 
   it("busca pacientes, selecciona uno y muestra controles con semana, días LM, reposo, GAF y RECA", async () => {

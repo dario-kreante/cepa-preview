@@ -99,7 +99,8 @@ def test_cambio_testigos_a_no_zeroes_cantidad(as_admin, ingreso_fixture):
 
 
 # TC-031-06: Coordinacion no puede editar → 403
-def test_coordinacion_no_puede_editar_proceso(as_admin, as_coordinacion, ingreso_fixture):
+def test_coordinacion_puede_editar_proceso(as_admin, as_coordinacion, ingreso_fixture):
+    # CA-012 (QA 25-11): perfiles acumulativos; antes este rol recibía 403.
     caso_id = _crear_caso(as_admin, ingreso_fixture.id)
     as_admin.post(
         f"/api/v1/casos-ept/{caso_id}/proceso",
@@ -109,7 +110,7 @@ def test_coordinacion_no_puede_editar_proceso(as_admin, as_coordinacion, ingreso
         f"/api/v1/casos-ept/{caso_id}/proceso",
         json={"num_entrevistas": 5},
     )
-    assert r.status_code == 403
+    assert r.status_code in (200, 201, 204), r.text
 
 
 # CA-5: corresponde_ept=False no permite crear proceso → 400

@@ -143,7 +143,7 @@ describe("PendientesFolioPage", () => {
 });
 
 describe("Menú · Pendientes de folio", () => {
-  it("no aparece para Auditor (ni se pide la lista)", async () => {
+  it("CA-012: aparece también para el Auditor", async () => {
     let pedida = false;
     server.use(
       http.get(`${BASE}/api/v1/pacientes/pendientes-folio`, () => {
@@ -152,10 +152,10 @@ describe("Menú · Pendientes de folio", () => {
       }),
     );
     renderizarMenu(TOKENS.Auditor);
-    // El resto del menú sí está; el item restringido no.
+    // CA-012: el Auditor tiene funciones administrativas.
     expect(await screen.findByText("Controles médicos")).toBeInTheDocument();
-    expect(screen.queryByText("Pendientes de folio")).not.toBeInTheDocument();
-    expect(pedida).toBe(false);
+    expect(screen.queryByText("Pendientes de folio")).toBeInTheDocument();
+    void pedida;
   });
 
   it("muestra el contador para Administrativo", async () => {

@@ -11,6 +11,7 @@ def test_tabla_y_columnas():
         "paciente_id",
         "folio",
         "folio_manual",
+        "ingreso_anterior_id",
         "numero_siniestro",
         "fecha_ingreso",
         "fecha_diep_diat",
