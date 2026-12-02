@@ -21,6 +21,7 @@ import io
 import re
 import unicodedata
 from dataclasses import dataclass, field
+from itertools import islice
 from datetime import date, datetime, timezone
 
 from sqlalchemy import delete, func, select
@@ -138,19 +139,37 @@ def _entero(valor: object) -> int | None:
         raise ValueError(f"cantidad no numérica «{valor}»") from exc
 
 
+MAX_COLUMNAS = 40
+_MAX_FILAS_LEIDAS = MAX_FILAS + 15  # + filas antes del encabezado
+MAX_XML_HOJA = 60 * 1024 * 1024  # tamaño descomprimido máximo de la hoja (anti zip bomb)
+
+
 def _filas_crudas(contenido: bytes, nombre: str) -> list[list[object]]:
+    """Filas de la planilla, con tope de filas y columnas (no se lee más de lo necesario)."""
     if nombre.lower().endswith(".csv"):
         texto = contenido.decode("utf-8-sig", errors="replace")
         dialecto = csv.Sniffer().sniff(texto[:2048], delimiters=",;\t") if texto.strip() else csv.excel
-        return [list(r) for r in csv.reader(io.StringIO(texto), dialecto)]
+        lector = csv.reader(io.StringIO(texto), dialecto)
+        return [list(r)[:MAX_COLUMNAS] for r in islice(lector, _MAX_FILAS_LEIDAS)]
+    import zipfile
+
     from openpyxl import load_workbook
 
     try:
+        with zipfile.ZipFile(io.BytesIO(contenido)) as z:
+            if sum(i.file_size for i in z.infolist()) > MAX_XML_HOJA:
+                raise PlanillaInvalida("La planilla es demasiado grande una vez descomprimida.")
         wb = load_workbook(io.BytesIO(contenido), read_only=True, data_only=True)
+    except PlanillaInvalida:
+        raise
     except Exception as exc:  # noqa: BLE001 - cualquier archivo ilegible es inválido
         raise PlanillaInvalida("No se pudo leer el Excel.") from exc
-    ws = wb.worksheets[0]
-    return [list(r) for r in ws.iter_rows(values_only=True)]
+    try:
+        ws = wb.worksheets[0]
+        filas = ws.iter_rows(max_col=MAX_COLUMNAS, values_only=True)
+        return [list(r) for r in islice(filas, _MAX_FILAS_LEIDAS)]
+    finally:
+        wb.close()
 
 
 def leer_planilla(contenido: bytes, nombre: str) -> ResultadoLectura:

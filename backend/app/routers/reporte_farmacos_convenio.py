@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from collections import Counter
 
+from fastapi.concurrency import run_in_threadpool
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, UploadFile, status
 from sqlalchemy.orm import Session
 
@@ -101,7 +102,8 @@ async def cargar_retiros(
     if len(contenido) > MAX_BYTES_PLANILLA:
         raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "La planilla supera el máximo de 10 MB.")
     try:
-        lectura = retiros_externalizado.leer_planilla(contenido, nombre)
+        # Parseo síncrono y potencialmente lento: fuera del event loop.
+        lectura = await run_in_threadpool(retiros_externalizado.leer_planilla, contenido, nombre)
     except retiros_externalizado.PlanillaInvalida as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
     if not lectura.filas:
