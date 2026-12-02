@@ -399,6 +399,37 @@ describe("LicenciasPage · buscador de pacientes", () => {
       await screen.findByText("Este paciente no tiene ingresos registrados.", {}, { timeout: 4000 }),
     ).toBeInTheDocument();
   });
+
+  it("filtra por tipo sin buscar paciente y lista las licencias de todos (Q-019)", async () => {
+    let pedido: URLSearchParams | null = null;
+    server.use(
+      http.get(`${BASE}/api/v1/licencias`, ({ request }) => {
+        pedido = new URL(request.url).searchParams;
+        return HttpResponse.json({
+          total: 1,
+          limite: 500,
+          items: [
+            {
+              id: 9, ingreso_id: 5, folio_lm: "LM-9", tipo_lm: "6", tipo_reposo: "parcial",
+              cantidad_dias: 14, fecha_inicio: "2026-11-01", fecha_termino: "2026-11-14",
+              diagnostico: "F41", eeag_gaf: null, eeag_gaf_tramo: null, envio_isl: "pendiente",
+              anulada: false, paciente_id: 3, paciente_nombre: "Rosa Díaz", paciente_rut: "2-7",
+              folio: "F-2026-0009",
+            },
+          ],
+        });
+      }),
+    );
+    renderPage();
+    fireEvent.change(screen.getByLabelText("Filtrar por tipo de licencia"), { target: { value: "6" } });
+    const tabla = await screen.findByTestId("licencias-filtradas");
+    await waitFor(() => expect(tabla).toHaveTextContent("Rosa Díaz"));
+    expect(tabla).toHaveTextContent("F-2026-0009");
+    expect(tabla).toHaveTextContent("Tipo 6");
+    expect(tabla).toHaveTextContent("01-11-2026");
+    expect(pedido!.get("tipo_lm")).toBe("6");
+    expect(pedido!.has("tipo_reposo")).toBe(false);
+  });
 });
 
 // QA 23-11 (Valeria): «Creé licencia médica pero no se logra visualizar». Sin paciente elegido

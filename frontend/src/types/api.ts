@@ -1233,7 +1233,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Listar Licencias
+         * @description Q-019: licencias de todos los pacientes que cumplen los filtros, sin tener que
+         *     buscar un paciente primero. Excluye las anuladas; las más recientes primero.
+         */
+        get: operations["listar_licencias_api_v1_licencias_get"];
         put?: never;
         /** Crear */
         post: operations["crear_api_v1_licencias_post"];
@@ -5007,6 +5012,50 @@ export interface components {
             observaciones?: string | null;
         };
         /**
+         * LicenciaListadoItem
+         * @description Licencia con su paciente, para el listado filtrable sin buscar paciente (Q-019).
+         */
+        LicenciaListadoItem: {
+            /** Id */
+            id: number;
+            /** Ingreso Id */
+            ingreso_id: number;
+            /** Folio Lm */
+            folio_lm: string | null;
+            /** Tipo Lm */
+            tipo_lm: string;
+            tipo_reposo: components["schemas"]["app__domain__enums_licencia__TipoReposo"];
+            /** Cantidad Dias */
+            cantidad_dias: number;
+            /**
+             * Fecha Inicio
+             * Format: date
+             */
+            fecha_inicio: string;
+            /**
+             * Fecha Termino
+             * Format: date
+             */
+            fecha_termino: string;
+            /** Diagnostico */
+            diagnostico: string;
+            /** Eeag Gaf */
+            eeag_gaf: number | null;
+            /** Eeag Gaf Tramo */
+            eeag_gaf_tramo?: string | null;
+            envio_isl: components["schemas"]["EstadoEnvioISL"];
+            /** Anulada */
+            anulada: boolean;
+            /** Paciente Id */
+            paciente_id: number;
+            /** Paciente Nombre */
+            paciente_nombre: string;
+            /** Paciente Rut */
+            paciente_rut: string | null;
+            /** Folio */
+            folio: string;
+        };
+        /**
          * LicenciaSugeridaRead
          * @description Una licencia leída de una atención de SALUTEM, todavía sin registrar.
          *
@@ -5069,6 +5118,18 @@ export interface components {
             estado_reca?: components["schemas"]["TipoReca"] | null;
             /** Observaciones */
             observaciones?: string | null;
+        };
+        /**
+         * LicenciasListado
+         * @description Respuesta de GET /api/v1/licencias: las que cumplen los filtros (máx. ``limite``).
+         */
+        LicenciasListado: {
+            /** Total */
+            total: number;
+            /** Limite */
+            limite: number;
+            /** Items */
+            items: components["schemas"]["LicenciaListadoItem"][];
         };
         /**
          * LicenciasResponse
@@ -9624,6 +9685,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AlertaLicenciaRead"][];
+                };
+            };
+        };
+    };
+    listar_licencias_api_v1_licencias_get: {
+        parameters: {
+            query?: {
+                /** @description Tipo de licencia (1, 5, 6…) */
+                tipo_lm?: string | null;
+                tipo_reposo?: components["schemas"]["app__domain__enums_licencia__TipoReposo"] | null;
+                envio_isl?: components["schemas"]["EstadoEnvioISL"] | null;
+                /** @description Solo las que cubren el día de hoy */
+                vigentes?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LicenciasListado"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

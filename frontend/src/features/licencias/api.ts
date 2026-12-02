@@ -106,3 +106,20 @@ export async function acumuladoPorIngreso(
   if (error || !data) throw new Error("No se pudo obtener el acumulado");
   return data;
 }
+
+export type LicenciasListado = components["schemas"]["LicenciasListado"];
+export type LicenciaListadoItem = components["schemas"]["LicenciaListadoItem"];
+export interface FiltrosLicencias {
+  tipo_lm?: string;
+  tipo_reposo?: "total" | "parcial";
+  envio_isl?: "pendiente" | "enviado" | "rechazado";
+}
+
+/** GET /api/v1/licencias — licencias de todos los pacientes que cumplen los filtros (Q-019). */
+export async function listarLicencias(filtros: FiltrosLicencias): Promise<LicenciasListado> {
+  const { data, error } = await api.GET("/api/v1/licencias", {
+    params: { query: filtros },
+  });
+  if (error || !data) throw new Error("No se pudieron cargar las licencias");
+  return data;
+}

@@ -6,6 +6,8 @@ import {
   buscarLicenciasPorFolio,
   crearLicencia,
   generarAlertasLicencias,
+  listarLicencias,
+  type FiltrosLicencias,
   type LicenciaCreate,
   type LicenciaISLUpdate,
 } from "./api";
@@ -77,5 +79,14 @@ export function useActualizarISL(folio: string) {
 export function useGenerarAlertas() {
   return useMutation({
     mutationFn: () => generarAlertasLicencias(),
+  });
+}
+
+/** Listado global filtrado (Q-019): solo consulta cuando hay algún filtro y no hay paciente. */
+export function useLicenciasFiltradas(filtros: FiltrosLicencias, enabled: boolean) {
+  return useQuery({
+    queryKey: ["licencias", "listado", filtros],
+    queryFn: () => listarLicencias(filtros),
+    enabled,
   });
 }

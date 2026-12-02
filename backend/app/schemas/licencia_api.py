@@ -42,3 +42,20 @@ class LicenciasResponse(BaseModel):
     ingreso_id: int
     historial: list[LicenciaRead]
     dias_acumulados: int
+
+
+class LicenciaListadoItem(LicenciaRead):
+    """Licencia con su paciente, para el listado filtrable sin buscar paciente (Q-019)."""
+
+    paciente_id: int
+    paciente_nombre: str
+    paciente_rut: str | None
+    folio: str
+
+
+class LicenciasListado(BaseModel):
+    """Respuesta de GET /api/v1/licencias: las que cumplen los filtros (máx. ``limite``)."""
+
+    total: int
+    limite: int
+    items: list[LicenciaListadoItem]

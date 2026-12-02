@@ -142,3 +142,64 @@ def test_licencia_recien_creada_se_ve_en_modulo_y_ficha(as_admin, folio_con_lice
     assert [lic["id"] for lic in modulo] == [lic["id"] for lic in ficha]
     assert modulo[0]["id"] == nueva  # la más antigua primero, igual que la ficha
     assert [lic["fecha_inicio"] for lic in modulo] == sorted(lic["fecha_inicio"] for lic in modulo)
+
+
+# ── Q-019: filtros sin buscar paciente ───────────────────────────────────────
+
+
+@pytest.fixture
+def dos_pacientes_con_licencias(db_session):
+    from datetime import date
+
+    from app.models.ingreso import Ingreso
+    from app.models.licencia import LicenciaMedica
+    from app.models.paciente import Paciente
+
+    def lic(ing_id, tipo, reposo, inicio, **extra):
+        return LicenciaMedica(
+            ingreso_id=ing_id, tipo_lm=tipo, tipo_reposo=reposo, fecha_inicio=inicio,
+            fecha_termino=inicio, fecha_emision=inicio, inicio_reposo=inicio, fin_reposo=inicio,
+            cantidad_dias=1, diagnostico="F41.1", **extra,
+        )
+
+    ids = []
+    for i, nombre in enumerate(["Ana Q19", "Beto Q19"]):
+        p = Paciente(rut=f"1919191{i}-K", nombre=nombre)
+        db_session.add(p)
+        db_session.flush()
+        ing = Ingreso(
+            paciente_id=p.id, folio=f"F-Q19-{i}", folio_manual=True, fecha_ingreso=date(2026, 6, 1),
+            tipo_derivacion="DIAT", tipo_ingreso="convenio", diagnostico="x",
+        )
+        db_session.add(ing)
+        db_session.flush()
+        ids.append(ing.id)
+    db_session.add_all([
+        lic(ids[0], "1", "total", date(2026, 5, 1)),
+        lic(ids[0], "6", "parcial", date(2026, 6, 1), envio_isl="enviado"),
+        lic(ids[1], "1", "parcial", date(2026, 7, 1)),
+        lic(ids[1], "1", "total", date(2026, 8, 1), anulada=True),
+    ])
+    db_session.commit()
+
+
+def test_listado_global_filtra_por_tipo_sin_paciente(as_admin, dos_pacientes_con_licencias):
+    resp = as_admin.get("/api/v1/licencias", params={"tipo_lm": "1"})
+    assert resp.status_code == 200
+    body = resp.json()
+    # La anulada no cuenta; las más recientes primero; trae paciente y folio.
+    assert body["total"] == 2
+    assert [(i["paciente_nombre"], i["folio"]) for i in body["items"]] == [
+        ("Beto Q19", "F-Q19-1"), ("Ana Q19", "F-Q19-0"),
+    ]
+
+
+def test_listado_global_combina_filtros(as_admin, dos_pacientes_con_licencias):
+    r = as_admin.get("/api/v1/licencias", params={"tipo_reposo": "parcial", "envio_isl": "pendiente"})
+    assert [i["paciente_nombre"] for i in r.json()["items"]] == ["Beto Q19"]
+    r = as_admin.get("/api/v1/licencias", params={"envio_isl": "enviado"})
+    assert [i["tipo_lm"] for i in r.json()["items"]] == ["6"]
+
+
+def test_listado_global_valor_invalido_422(as_admin):
+    assert as_admin.get("/api/v1/licencias", params={"tipo_reposo": "nada"}).status_code == 422

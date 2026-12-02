@@ -50,6 +50,8 @@ const MOCK_VISTA_360 = {
 };
 
 const MOCK_CONTROL: ControlMedicoRead = {
+  campos_editados: [],
+  fuera_de_oda: false,
   id: 400,
   ingreso_id: 10,
   fecha_control: "2026-09-30",
