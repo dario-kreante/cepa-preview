@@ -7,7 +7,7 @@
  *  3. Etiqueta legible de los tipos de alerta y mensajes vacíos.
  *  4. El período vive en la URL (?dias=… o ?desde=…&hasta=…).
  *  5. Rango invertido: "Aplicar" deshabilitado con aviso.
- *  6. El tile "ODA vencidas" lleva a la pestaña de ODAS de Reportería.
+ *  6. Cada tarjeta abre el panel con sus pacientes sobre el mismo período (Q-016 / Q-017).
  */
 import { describe, it, expect } from "vitest";
 import { http, HttpResponse } from "msw";
@@ -124,20 +124,80 @@ describe("DashboardPage", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("«Desde» debe ser anterior o igual a «Hasta»");
   });
 
-  it("el tile de ODA vencidas abre la pestaña de ODAS en Reportería", async () => {
+  it("el tile de ODA vencidas abre su detalle y desde ahí la pestaña de ODAS", async () => {
     server.use(http.get(`${BASE}/api/v1/dashboard/operativo`, () => HttpResponse.json(RESPUESTA)));
-    renderizar();
+    renderizar("/?dias=7");
     await waitFor(() => expect(screen.getByTestId("kpi-ODA vencidas")).toHaveTextContent("1"));
-    expect(screen.getByTestId("kpi-ODA vencidas").closest("a")).toHaveAttribute("href", "/reportes?tab=odas");
+    expect(screen.getByTestId("kpi-ODA vencidas").closest("a")).toHaveAttribute(
+      "href",
+      "/?dias=7&detalle=odas_vencidas",
+    );
   });
 
-  it("la tarjeta Ingresos indica el período y abre el reporte de ingresos del mismo período (QA-004)", async () => {
-    server.use(http.get(`${BASE}/api/v1/dashboard/operativo`, () => HttpResponse.json(RESPUESTA)));
-    renderizar();
+  it("al pinchar Atenciones lista los pacientes del período ya elegido, sin volver a pedirlo (Q-016)", async () => {
+    let pedido: URLSearchParams | null = null;
+    server.use(
+      http.get(`${BASE}/api/v1/dashboard/operativo`, () => HttpResponse.json(RESPUESTA)),
+      http.get(`${BASE}/api/v1/dashboard/operativo/detalle`, ({ request }) => {
+        pedido = new URL(request.url).searchParams;
+        return HttpResponse.json({
+          indicador: "atenciones",
+          titulo: "Atenciones del período",
+          periodo_desde: "2026-10-01",
+          periodo_hasta: "2026-10-31",
+          filas: [
+            { paciente_id: 7, nombre: "Ana Pérez", rut: "11111111-1", folio: null, fecha: "2026-10-15", detalle: "Psicología · Luis" },
+            { paciente_id: null, nombre: "Persona SALUTEM 9", rut: null, folio: null, fecha: "2026-10-14", detalle: null },
+          ],
+        });
+      }),
+    );
+    renderizar("/?desde=2026-10-01&hasta=2026-10-31");
+    await waitFor(() => expect(screen.getByTestId("kpi-Atenciones")).toHaveTextContent("120"));
+    await userEvent.click(screen.getByTestId("kpi-Atenciones"));
+
+    const tabla = await screen.findByTestId("detalle-indicador");
+    expect(screen.getByRole("dialog")).toHaveTextContent("Atenciones del período");
+    expect(tabla).toHaveTextContent("Ana Pérez");
+    expect(screen.getByRole("link", { name: "Ana Pérez" })).toHaveAttribute("href", "/ingresos?paciente=7");
+    expect(tabla).toHaveTextContent("Persona SALUTEM 9");
+    expect(pedido!.get("indicador")).toBe("atenciones");
+    expect(pedido!.get("fecha_desde")).toBe("2026-10-01");
+    expect(pedido!.get("fecha_hasta")).toBe("2026-10-31");
+  });
+
+  it("los ítems de «Por gestionar hoy» abren su listado de pacientes (Q-017)", async () => {
+    server.use(
+      http.get(`${BASE}/api/v1/dashboard/operativo`, () => HttpResponse.json(RESPUESTA)),
+      http.get(`${BASE}/api/v1/dashboard/operativo/detalle`, () =>
+        HttpResponse.json({
+          indicador: "licencias_vigentes",
+          titulo: "Licencias vigentes",
+          periodo_desde: "2026-09-17",
+          periodo_hasta: "2026-10-16",
+          filas: [{ paciente_id: 3, nombre: "Luis Soto", rut: "2-7", folio: "F-1", fecha: "2026-10-20", detalle: "10 días" }],
+        }),
+      ),
+    );
+    renderizar("/?detalle=licencias_vigentes");
+    expect(await screen.findByRole("link", { name: "Luis Soto" })).toHaveAttribute("href", "/ingresos?paciente=3");
+    expect(screen.getByRole("link", { name: /Ir a Licencias médicas/ })).toHaveAttribute("href", "/licencias");
+  });
+
+  it("la tarjeta Ingresos indica el período y su detalle lleva al reporte del mismo período (QA-004)", async () => {
+    server.use(
+      http.get(`${BASE}/api/v1/dashboard/operativo`, () => HttpResponse.json(RESPUESTA)),
+      http.get(`${BASE}/api/v1/dashboard/operativo/detalle`, () =>
+        HttpResponse.json({ indicador: "ingresos", titulo: "Ingresos del período", periodo_desde: "2026-09-17", periodo_hasta: "2026-10-16", filas: [] }),
+      ),
+    );
+    renderizar("/?desde=2026-09-17&hasta=2026-10-16&detalle=ingresos");
     await waitFor(() => expect(screen.getByTestId("kpi-Ingresos del período")).toHaveTextContent("5"));
-    const tarjeta = screen.getByTestId("kpi-Ingresos del período").closest("a")!;
-    expect(tarjeta).toHaveAttribute("href", "/reportes/ingresos?desde=2026-09-17&hasta=2026-10-16");
-    expect(tarjeta).toHaveTextContent("17-09 al 16-10");
+    expect(screen.getByTestId("kpi-Ingresos del período").closest("a")).toHaveTextContent("17-09 al 16-10");
+    expect(await screen.findByRole("link", { name: /Ver reporte de ingresos/ })).toHaveAttribute(
+      "href",
+      "/reportes/ingresos?desde=2026-09-17&hasta=2026-10-16",
+    );
   });
 
   it("todas las tarjetas son clicables (D14)", async () => {
@@ -145,10 +205,11 @@ describe("DashboardPage", () => {
     renderizar();
     await waitFor(() => expect(screen.getByTestId("kpi-Atenciones")).toBeInTheDocument());
     const destinos: Record<string, string> = {
-      Atenciones: "/reportes?tab=operativo",
-      Inasistencias: "/reportes?tab=operativo",
-      Anulaciones: "/reportes?tab=operativo",
-      Agendadas: "/reportes?tab=operativo",
+      Atenciones: "detalle=atenciones",
+      Inasistencias: "detalle=inasistencias",
+      Anulaciones: "detalle=anulaciones",
+      Agendadas: "detalle=agendadas",
+      "Licencias vigentes": "detalle=licencias_vigentes",
       "Alertas abiertas": "?alertas=1",
     };
     for (const [kpi, destino] of Object.entries(destinos)) {

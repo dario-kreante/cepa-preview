@@ -35,7 +35,8 @@ import { BarSimple } from "@/components/charts/BarSimple";
 import { DonutChart } from "@/components/charts/DonutChart";
 import { TIPO_LABELS } from "@/features/config-alertas/api";
 import { useDashboardOperativo } from "./hooks";
-import type { DashboardOperativo } from "./api";
+import type { DashboardOperativo, IndicadorDashboard } from "./api";
+import { DetalleIndicadorSheet } from "./DetalleIndicadorSheet";
 
 type Conteo = DashboardOperativo["alertas_por_tipo"][number];
 
@@ -63,6 +64,31 @@ function haceDias(dias: number): { fecha_desde: string; fecha_hasta: string } {
 }
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Q-016 / Q-017: cada tarjeta abre la lista de sus pacientes sobre el período ya
+ * elegido; el pie del panel lleva al módulo de la tarjeta.
+ */
+const MODULO_DE: Record<IndicadorDashboard, { to: string; label: string }> = {
+  atenciones: { to: "/reportes?tab=operativo", label: "Ver en Reportería" },
+  inasistencias: { to: "/reportes?tab=operativo", label: "Ver en Reportería" },
+  anulaciones: { to: "/reportes?tab=operativo", label: "Ver en Reportería" },
+  agendadas: { to: "/reportes?tab=operativo", label: "Ver en Reportería" },
+  ingresos: { to: "/reportes/ingresos", label: "Ver reporte de ingresos" },
+  controles: { to: "/controles", label: "Ir a Controles médicos" },
+  agenda_proxima: { to: "/agenda", label: "Ir a Agendamiento" },
+  casos_activos: { to: "/ingresos", label: "Ir a Ingresos y pacientes" },
+  licencias_vigentes: { to: "/licencias", label: "Ir a Licencias médicas" },
+  licencias_sin_isl: { to: "/licencias", label: "Ir a Licencias médicas" },
+  odas_vencidas: { to: "/reportes?tab=odas", label: "Ver ODAS vencidas en Reportería" },
+  odas_por_vencer: { to: "/reportes?tab=odas", label: "Ver ODAS en Reportería" },
+  sin_folio: { to: "/pendientes-folio", label: "Ir a Pendientes de folio" },
+  ept_abiertos: { to: "/ept", label: "Ir a Seguimiento EPT" },
+};
+
+function esIndicador(v: string | null): v is IndicadorDashboard {
+  return v != null && v in MODULO_DE;
+}
 
 /**
  * Período desde la URL (?dias=7 o ?desde=…&hasta=…), para que sobreviva al volver atrás
@@ -204,6 +230,22 @@ export function DashboardPage() {
     setParams({ desde, hasta });
   }
 
+  const detalleUrl = params.get("detalle");
+  const detalle = esIndicador(detalleUrl) ? detalleUrl : null;
+
+  /** Enlace que abre el panel de detalle conservando el período de la URL. */
+  function verDetalle(indicador: IndicadorDashboard): string {
+    const p = new URLSearchParams(params);
+    p.set("detalle", indicador);
+    return `?${p.toString()}`;
+  }
+
+  function cerrarDetalle() {
+    const p = new URLSearchParams(params);
+    p.delete("detalle");
+    setParams(p);
+  }
+
   const d = data;
   // Sin datos (cargando o error) se muestra "—": un 0 se leería como dato real.
   const n = (v: number | undefined) => (v == null ? "—" : v.toLocaleString("es-CL"));
@@ -274,27 +316,27 @@ export function DashboardPage() {
           Actividad del período
         </h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3">
-          <Kpi label="Atenciones" value={n(d?.atenciones)} icon={CheckCircle2} tone="text-[oklch(0.5_0.13_150)]" detalle="Citas atendidas en SALUTEM" to="/reportes?tab=operativo" />
+          <Kpi label="Atenciones" value={n(d?.atenciones)} icon={CheckCircle2} tone="text-[oklch(0.5_0.13_150)]" detalle="Citas atendidas en SALUTEM" to={verDetalle("atenciones")} />
           <Kpi
             label="Inasistencias"
             value={n(d?.inasistencias)}
             icon={UserX}
             tone="text-[oklch(0.55_0.15_60)]"
             detalle={d?.tasa_inasistencia != null ? `${d.tasa_inasistencia.toLocaleString("es-CL")}% de las citas` : "Sin citas con resultado"}
-            to="/reportes?tab=operativo"
+            to={verDetalle("inasistencias")}
           />
-          <Kpi label="Anulaciones" value={n(d?.anulaciones)} icon={Ban} tone="text-destructive" to="/reportes?tab=operativo" />
-          <Kpi label="Agendadas" value={n(d?.agendadas_periodo)} icon={CalendarDays} tone="text-[oklch(0.45_0.13_250)]" detalle="Citas vigentes del período" to="/reportes?tab=operativo" />
+          <Kpi label="Anulaciones" value={n(d?.anulaciones)} icon={Ban} tone="text-destructive" to={verDetalle("anulaciones")} />
+          <Kpi label="Agendadas" value={n(d?.agendadas_periodo)} icon={CalendarDays} tone="text-[oklch(0.45_0.13_250)]" detalle="Citas vigentes del período" to={verDetalle("agendadas")} />
           <Kpi
             label="Ingresos del período"
             value={n(d?.ingresos_periodo)}
             icon={UserPlus}
             tone="text-[oklch(0.45_0.13_250)]"
             detalle={d ? `${fechaCl(d.periodo_desde, true)} al ${fechaCl(d.periodo_hasta, true)} · ${n(d.altas_periodo)} altas` : undefined}
-            to={d ? `/reportes/ingresos?desde=${d.periodo_desde}&hasta=${d.periodo_hasta}` : "/reportes/ingresos"}
+            to={verDetalle("ingresos")}
           />
-          <Kpi label="Controles médicos" value={n(d?.controles_periodo)} icon={ClipboardCheck} tone="text-[oklch(0.5_0.12_220)]" to="/controles" />
-          <Kpi label="Agenda 7 días" value={n(d?.agendadas_proximas)} icon={CalendarClock} tone="text-[oklch(0.45_0.13_250)]" detalle="Citas vigentes desde hoy" to="/agenda" />
+          <Kpi label="Controles médicos" value={n(d?.controles_periodo)} icon={ClipboardCheck} tone="text-[oklch(0.5_0.12_220)]" to={verDetalle("controles")} />
+          <Kpi label="Agenda 7 días" value={n(d?.agendadas_proximas)} icon={CalendarClock} tone="text-[oklch(0.45_0.13_250)]" detalle="Citas vigentes desde hoy" to={verDetalle("agenda_proxima")} />
         </div>
       </section>
 
@@ -304,11 +346,11 @@ export function DashboardPage() {
           Por gestionar hoy
         </h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 2xl:grid-cols-6 gap-3">
-          <Kpi label="Casos activos" value={n(d?.pacientes_activos)} icon={Users} tone="text-[oklch(0.45_0.13_250)]" to="/ingresos" />
-          <Kpi label="Licencias vigentes" value={n(d?.licencias_activas)} icon={FileText} tone="text-[oklch(0.55_0.15_60)]" detalle={`${n(d?.licencias_pendientes_isl)} sin enviar al ISL`} to="/licencias" alertaDetalle={(d?.licencias_pendientes_isl ?? 0) > 0} />
-          <Kpi label="ODA vencidas" value={n(d?.odas_vencidas)} icon={FileClock} tone="text-destructive" detalle={`${n(d?.odas_por_vencer)} vencen en 15 días`} to="/reportes?tab=odas" destacar={(d?.odas_vencidas ?? 0) > 0} />
-          <Kpi label="Sin folio" value={n(d?.pacientes_pendientes_folio)} icon={UserRoundSearch} tone="text-[oklch(0.5_0.12_220)]" detalle="Atendidos en SALUTEM" to="/pendientes-folio" destacar={(d?.pacientes_pendientes_folio ?? 0) > 0} />
-          <Kpi label="EPT abiertos" value={n(d?.ept_abiertos)} icon={BriefcaseBusiness} tone="text-[oklch(0.56_0.10_185)]" to="/ept" />
+          <Kpi label="Casos activos" value={n(d?.pacientes_activos)} icon={Users} tone="text-[oklch(0.45_0.13_250)]" to={verDetalle("casos_activos")} />
+          <Kpi label="Licencias vigentes" value={n(d?.licencias_activas)} icon={FileText} tone="text-[oklch(0.55_0.15_60)]" detalle={`${n(d?.licencias_pendientes_isl)} sin enviar al ISL`} to={verDetalle("licencias_vigentes")} alertaDetalle={(d?.licencias_pendientes_isl ?? 0) > 0} />
+          <Kpi label="ODA vencidas" value={n(d?.odas_vencidas)} icon={FileClock} tone="text-destructive" detalle={`${n(d?.odas_por_vencer)} vencen en 15 días`} to={verDetalle("odas_vencidas")} destacar={(d?.odas_vencidas ?? 0) > 0} />
+          <Kpi label="Sin folio" value={n(d?.pacientes_pendientes_folio)} icon={UserRoundSearch} tone="text-[oklch(0.5_0.12_220)]" detalle="Atendidos en SALUTEM" to={verDetalle("sin_folio")} destacar={(d?.pacientes_pendientes_folio ?? 0) > 0} />
+          <Kpi label="EPT abiertos" value={n(d?.ept_abiertos)} icon={BriefcaseBusiness} tone="text-[oklch(0.56_0.10_185)]" to={verDetalle("ept_abiertos")} />
           <Kpi label="Alertas abiertas" value={n(d?.alertas_abiertas)} icon={AlertTriangle} tone="text-destructive" detalle="Pendientes o leídas" destacar={(d?.alertas_abiertas ?? 0) > 0} to="?alertas=1" />
         </div>
       </section>
@@ -367,6 +409,18 @@ export function DashboardPage() {
           )}
         </Panel>
       </div>
+      <DetalleIndicadorSheet
+        indicador={detalle}
+        periodo={periodo}
+        modulo={
+          detalle === "ingresos"
+            ? { to: `/reportes/ingresos?desde=${periodo.fecha_desde}&hasta=${periodo.fecha_hasta}`, label: MODULO_DE.ingresos.label }
+            : detalle
+              ? MODULO_DE[detalle]
+              : undefined
+        }
+        onCerrar={cerrarDetalle}
+      />
     </div>
   );
 }

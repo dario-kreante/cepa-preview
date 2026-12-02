@@ -1585,6 +1585,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dashboard/operativo/detalle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Dashboard Operativo Detalle
+         * @description Q-016 / Q-017: pacientes que componen una tarjeta del dashboard operativo, con
+         *     el mismo período y las mismas reglas que la cifra.
+         */
+        get: operations["get_dashboard_operativo_detalle_api_v1_dashboard_operativo_detalle_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/dashboard": {
         parameters: {
             query?: never;
@@ -3853,6 +3874,28 @@ export interface components {
             motivo: string;
         };
         /**
+         * DetalleIndicador
+         * @description Respuesta de GET /dashboard/operativo/detalle (Q-016 / Q-017).
+         */
+        DetalleIndicador: {
+            /** Indicador */
+            indicador: string;
+            /** Titulo */
+            titulo: string;
+            /**
+             * Periodo Desde
+             * Format: date
+             */
+            periodo_desde: string;
+            /**
+             * Periodo Hasta
+             * Format: date
+             */
+            periodo_hasta: string;
+            /** Filas */
+            filas: components["schemas"]["FilaDetalleIndicador"][];
+        };
+        /**
          * DiaSemana
          * @description ISO weekday: 1=lunes … 5=viernes (no se admiten 6=sáb, 7=dom — RN-4).
          * @enum {integer}
@@ -4358,6 +4401,24 @@ export interface components {
             active: boolean;
         };
         /**
+         * FilaDetalleIndicador
+         * @description Un paciente (o una cita) que compone una tarjeta del dashboard operativo.
+         */
+        FilaDetalleIndicador: {
+            /** Paciente Id */
+            paciente_id: number | null;
+            /** Nombre */
+            nombre: string;
+            /** Rut */
+            rut: string | null;
+            /** Folio */
+            folio: string | null;
+            /** Fecha */
+            fecha: string | null;
+            /** Detalle */
+            detalle: string | null;
+        };
+        /**
          * FilaReporteRead
          * @description Una fila del reporte de auditoría.
          *
@@ -4644,6 +4705,11 @@ export interface components {
              */
             errores: string[];
         };
+        /**
+         * Indicador
+         * @enum {string}
+         */
+        Indicador: "atenciones" | "inasistencias" | "anulaciones" | "agendadas" | "ingresos" | "controles" | "agenda_proxima" | "casos_activos" | "licencias_vigentes" | "licencias_sin_isl" | "odas_vencidas" | "odas_por_vencer" | "sin_folio" | "ept_abiertos";
         /**
          * IngresoCierre
          * @description Cierre/alta del caso (CEPA-014). Solo se permite estado cerrado o derivado.
@@ -10188,6 +10254,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DashboardOperativo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_dashboard_operativo_detalle_api_v1_dashboard_operativo_detalle_get: {
+        parameters: {
+            query: {
+                indicador: components["schemas"]["Indicador"];
+                fecha_desde?: string | null;
+                fecha_hasta?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetalleIndicador"];
                 };
             };
             /** @description Validation Error */
