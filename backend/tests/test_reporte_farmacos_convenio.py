@@ -96,6 +96,24 @@ def test_incluye_los_medicamentos_del_esquema(as_coordinacion, db_session):
     assert item["dosis"] == "1 comp / cada 24 h"
 
 
+def test_cor07_excluir_farmacos_de_esquema(as_coordinacion, db_session):
+    reg = _registro(db_session, "Far Sin Esquema")
+    _receta(db_session, reg, "Sertralina 50 mg", date(2031, 5, 8))
+    db_session.add(
+        EsquemaIndicacion(
+            registro_id=reg.id, medicamento="Sertralina 50 mg", dosis="1 comp", frecuencia="cada 24 h",
+            created_at=datetime(2031, 5, 10, 15, 0, tzinfo=timezone.utc),
+        )
+    )
+    db_session.commit()
+    # Por defecto se incluyen (CEPA aún no responde si cuentan).
+    assert {i["origen"] for i in _items(as_coordinacion, "Far Sin Esquema")} == {"Receta", "Esquema"}
+    solo = _items(as_coordinacion, "Far Sin Esquema", incluir_esquema="false")
+    assert [i["origen"] for i in solo] == ["Receta"]
+    r = as_coordinacion.get(f"{URL}/excel", params={**PERIODO, "incluir_esquema": "false"})
+    assert r.status_code == 200
+
+
 def test_filtro_por_paciente_y_resumen(as_coordinacion, db_session):
     a = _registro(db_session, "Far Uno")
     b = _registro(db_session, "Far Dos")

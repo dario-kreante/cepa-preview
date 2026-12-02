@@ -1948,6 +1948,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reportes/ambulatorio/montos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar Montos
+         * @description Años con planilla de montos cargada.
+         */
+        get: operations["listar_montos_api_v1_reportes_ambulatorio_montos_get"];
+        put?: never;
+        /**
+         * Cargar Montos
+         * @description Sube la planilla de montos del año (xlsx o csv con código y/o glosa de la prestación y
+         *     monto; opcionales año, IVA y monto total). Reemplaza la del mismo año.
+         */
+        post: operations["cargar_montos_api_v1_reportes_ambulatorio_montos_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reportes/farmacos-convenio": {
         parameters: {
             query?: never;
@@ -3345,6 +3370,11 @@ export interface components {
              * @default
              */
             RelayState: string;
+        };
+        /** Body_cargar_montos_api_v1_reportes_ambulatorio_montos_post */
+        Body_cargar_montos_api_v1_reportes_ambulatorio_montos_post: {
+            /** File */
+            file: string;
         };
         /** Body_cargar_retiros_api_v1_reportes_farmacos_convenio_retiros_post */
         Body_cargar_retiros_api_v1_reportes_farmacos_convenio_retiros_post: {
@@ -5681,6 +5711,32 @@ export interface components {
             username: string;
             /** Password */
             password: string;
+        };
+        /** MontosAnio */
+        MontosAnio: {
+            /** Anio */
+            anio: number;
+            /** Filas */
+            filas: number;
+            /**
+             * Cargado En
+             * Format: date-time
+             */
+            cargado_en: string;
+        };
+        /**
+         * MontosCargaResumen
+         * @description Respuesta de la carga de la planilla anual de montos (COR-06).
+         */
+        MontosCargaResumen: {
+            /** Anio */
+            anio: number;
+            /** Archivo */
+            archivo: string;
+            /** Filas Guardadas */
+            filas_guardadas: number;
+            /** Errores */
+            errores: string[];
         };
         /**
          * MotivoCierre
@@ -11678,6 +11734,62 @@ export interface operations {
             };
         };
     };
+    listar_montos_api_v1_reportes_ambulatorio_montos_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MontosAnio"][];
+                };
+            };
+        };
+    };
+    cargar_montos_api_v1_reportes_ambulatorio_montos_post: {
+        parameters: {
+            query: {
+                /** @description Año de los montos */
+                anio: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_cargar_montos_api_v1_reportes_ambulatorio_montos_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MontosCargaResumen"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_farmacos_convenio_api_v1_reportes_farmacos_convenio_get: {
         parameters: {
             query: {
@@ -11687,6 +11799,8 @@ export interface operations {
                 fecha_hasta: string;
                 /** @description Solo los fármacos de este paciente */
                 paciente_id?: number | null;
+                /** @description COR-07: incluir los fármacos de esquema */
+                incluir_esquema?: boolean;
             };
             header?: never;
             path?: never;
@@ -11722,6 +11836,7 @@ export interface operations {
                 /** @description Fin del período, inclusive (obligatorio) */
                 fecha_hasta: string;
                 paciente_id?: number | null;
+                incluir_esquema?: boolean;
             };
             header?: never;
             path?: never;

@@ -6,6 +6,7 @@ import { MemoryRouter } from "react-router-dom";
 import { server } from "@/test/msw/server";
 import { AuthProvider } from "@/lib/auth/AuthContext";
 import { tokenStore } from "@/lib/tokenStore";
+import { TOKENS } from "@/test/tokens";
 import { ReportesPage } from "./ReportesPage";
 
 const BASE = import.meta.env.VITE_API_BASE_URL;
@@ -40,8 +41,8 @@ const ITEM = {
   programa: "Programa Regular",
 };
 
-function renderPage() {
-  tokenStore.setAccess(AUDITOR_TOKEN);
+function renderPage(token: string = AUDITOR_TOKEN) {
+  tokenStore.setAccess(token);
   const qc = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
@@ -128,5 +129,27 @@ describe("ReportesPage — pestaña Ambulatorio", () => {
     fireEvent.change(screen.getByLabelText("Región"), { target: { value: "Biobío" } });
     fireEvent.click(screen.getByTestId("btn-excel-ambulatorio"));
     await waitFor(() => expect(consulta?.get("region")).toBe("Biobío"));
+  });
+
+  it("COR-06: el Auditor no ve la carga de montos", () => {
+    renderPage();
+    expect(screen.queryByTestId("carga-montos")).toBeNull();
+  });
+
+  it("COR-06: Coordinación sube la planilla de montos del año", async () => {
+    let anio: string | null = null;
+    server.use(
+      http.post(`${URL_REPORTE}/montos`, ({ request }) => {
+        anio = new URL(request.url).searchParams.get("anio");
+        return HttpResponse.json({ anio: 2031, archivo: "m.xlsx", filas_guardadas: 12, errores: [] });
+      }),
+    );
+    renderPage(TOKENS.Coordinacion);
+    expect(screen.getByTestId("carga-montos")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Año de los montos"), { target: { value: "2031" } });
+    const archivo = new File(["x"], "m.xlsx");
+    fireEvent.change(screen.getByLabelText("Planilla de montos (.xlsx o .csv)"), { target: { files: [archivo] } });
+    fireEvent.click(screen.getByTestId("btn-cargar-montos"));
+    await waitFor(() => expect(anio).toBe("2031"));
   });
 });

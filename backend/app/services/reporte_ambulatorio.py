@@ -13,7 +13,9 @@ SIGE. SIGE arma el reporte de atenciones con las columnas de la planilla de la p
   (``salutem_cita.contenido.prestaciones``: ``codigo`` y ``nombre``). Son los códigos internos de
   SALUTEM, no los del arancel ISL. Sin prestaciones, la glosa es la especialidad.
 - Hora: la hora de inicio de la cita en SALUTEM.
-- N° de cuenta y montos: SIGE no los tiene; quedan vacíos.
+- N° de cuenta: SIGE no lo tiene; queda vacío (COR-04).
+- Montos: de la planilla anual de montos que sube CEPA (COR-06, ``montos_prestacion``), según el
+  año de la atención; vacíos si no hay planilla o la prestación no está.
 """
 
 from __future__ import annotations
@@ -36,6 +38,7 @@ from app.models.salutem_copia import SalutemAtencion, SalutemCita, SalutemPerson
 from app.services.salutem_sync.filtro import cruce_con_paciente
 from app.services.cobertura_oda import oda_que_cubre
 from app.services.excel import planilla
+from app.services.montos_prestacion import Tarifario
 from app.services.reporte_odas import aplicar_programa, tipo_visible
 
 SEPARADOR = " / "
@@ -210,7 +213,7 @@ def construir_filas(
         # QA-014: las prestaciones EPT salen aunque no haya atenciones en el período.
         resultado = _filas_ept(db, desde, hasta, programa=programa, region=region, odas=None)
         resultado.sort(key=lambda f: (f.fecha, f.hora or "", f.nombre, f.cita_id))
-        return resultado
+        return aplicar_montos(db, resultado)
 
     # Órdenes de todos los ingresos de cada paciente: la ODA puede estar en otro folio.
     paciente_ids = {p.id for _, _, p in filas}
@@ -310,7 +313,17 @@ def construir_filas(
         )
     resultado.extend(_filas_ept(db, desde, hasta, programa=programa, region=region, odas=None))
     resultado.sort(key=lambda f: (f.fecha, f.hora or "", f.nombre, f.cita_id))
-    return resultado
+    return aplicar_montos(db, resultado)
+
+
+def aplicar_montos(db: Session, filas: list[FilaAmbulatorio]) -> list[FilaAmbulatorio]:
+    """COR-06: monto de cada fila según la planilla de montos del año de la atención."""
+    tarifario = Tarifario(db, {f.fecha.year for f in filas})
+    for f in filas:
+        m = tarifario.monto(f.fecha.year, f.codigo_prestacion, f.glosa_prestacion, f.cantidad)
+        if m is not None:
+            f.monto_neto, f.iva, f.monto_total = m.neto, m.iva, m.total
+    return filas
 
 
 def _filas_ept(
