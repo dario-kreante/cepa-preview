@@ -761,13 +761,34 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Listar Por Paciente
-         * @description Casos EPT de todos los ingresos del paciente, con folio y plazos (QA-009).
+         * Listar
+         * @description Casos EPT de todos los ingresos del paciente, con folio y plazos (QA-009). Sin
+         *     paciente, los de todos los pacientes; con ``estado=abierto``, los activos (Q-023c).
          */
-        get: operations["listar_por_paciente_api_v1_casos_ept_get"];
+        get: operations["listar_api_v1_casos_ept_get"];
         put?: never;
         /** Crear */
         post: operations["crear_api_v1_casos_ept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/casos-ept/entrevistas-mes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Entrevistas Del Mes
+         * @description Q-023d: casos con entrevistas en el mes y el total de entrevistas por epetista.
+         */
+        get: operations["entrevistas_del_mes_api_v1_casos_ept_entrevistas_mes_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2989,6 +3010,11 @@ export interface components {
             folio: string;
             /** Programa */
             programa: string | null;
+            /**
+             * Origen
+             * @default SALUTEM
+             */
+            origen: string;
         };
         /**
          * ArchivoControlRead
@@ -3192,6 +3218,20 @@ export interface components {
              * @default true
              */
             corresponde_ept: boolean;
+            /** Folio Ept */
+            folio_ept?: string | null;
+            /** Observaciones */
+            observaciones?: string | null;
+            /** Informe Realizado */
+            informe_realizado?: boolean | null;
+            /** Aplica Portal */
+            aplica_portal?: boolean | null;
+            /** Portal Peritaje */
+            portal_peritaje?: boolean | null;
+            /** Obstaculizaciones */
+            obstaculizaciones?: string | null;
+            /** Fechas Entrevista */
+            fechas_entrevista?: string[] | null;
             /** Razon Social */
             razon_social?: string | null;
             /** Unidad Cargo Horario */
@@ -3232,6 +3272,33 @@ export interface components {
             razon_social: string | null;
             /** Unidad Cargo Horario */
             unidad_cargo_horario: string | null;
+            /** Folio Ept */
+            folio_ept?: string | null;
+            /** Observaciones */
+            observaciones?: string | null;
+            /** Informe Realizado */
+            informe_realizado?: boolean | null;
+            /** Aplica Portal */
+            aplica_portal?: boolean | null;
+            /**
+             * Aplica Portal Efectivo
+             * @default true
+             */
+            aplica_portal_efectivo: boolean;
+            /**
+             * Portal Peritaje Habilitado
+             * @default false
+             */
+            portal_peritaje_habilitado: boolean;
+            /** Portal Peritaje */
+            portal_peritaje?: boolean | null;
+            /** Obstaculizaciones */
+            obstaculizaciones?: string | null;
+            /**
+             * Fechas Entrevista
+             * @default []
+             */
+            fechas_entrevista: string[];
             /**
              * Created At
              * Format: date-time
@@ -3281,6 +3348,33 @@ export interface components {
             razon_social: string | null;
             /** Unidad Cargo Horario */
             unidad_cargo_horario: string | null;
+            /** Folio Ept */
+            folio_ept?: string | null;
+            /** Observaciones */
+            observaciones?: string | null;
+            /** Informe Realizado */
+            informe_realizado?: boolean | null;
+            /** Aplica Portal */
+            aplica_portal?: boolean | null;
+            /**
+             * Aplica Portal Efectivo
+             * @default true
+             */
+            aplica_portal_efectivo: boolean;
+            /**
+             * Portal Peritaje Habilitado
+             * @default false
+             */
+            portal_peritaje_habilitado: boolean;
+            /** Portal Peritaje */
+            portal_peritaje?: boolean | null;
+            /** Obstaculizaciones */
+            obstaculizaciones?: string | null;
+            /**
+             * Fechas Entrevista
+             * @default []
+             */
+            fechas_entrevista: string[];
             /**
              * Created At
              * Format: date-time
@@ -3304,6 +3398,13 @@ export interface components {
             plazo_portal_isl?: string | null;
             /** Fecha Envio */
             fecha_envio?: string | null;
+            /**
+             * Num Entrevistas
+             * @default 0
+             */
+            num_entrevistas: number;
+            /** Entrevistas Mes */
+            entrevistas_mes?: number | null;
         };
         /**
          * CasoEptUpdate
@@ -3332,6 +3433,20 @@ export interface components {
             razon_social?: string | null;
             /** Unidad Cargo Horario */
             unidad_cargo_horario?: string | null;
+            /** Folio Ept */
+            folio_ept?: string | null;
+            /** Observaciones */
+            observaciones?: string | null;
+            /** Informe Realizado */
+            informe_realizado?: boolean | null;
+            /** Aplica Portal */
+            aplica_portal?: boolean | null;
+            /** Portal Peritaje */
+            portal_peritaje?: boolean | null;
+            /** Obstaculizaciones */
+            obstaculizaciones?: string | null;
+            /** Fechas Entrevista */
+            fechas_entrevista?: string[] | null;
         };
         /**
          * CasoPanelRead
@@ -4001,6 +4116,30 @@ export interface components {
             desaparecidos: number;
             /** Error */
             error: string | null;
+        };
+        /**
+         * EntrevistasEpetista
+         * @description Total de entrevistas de un epetista en el mes (para facturar, Q-023d).
+         */
+        EntrevistasEpetista: {
+            /** Eista */
+            eista: string;
+            /** Casos */
+            casos: number;
+            /** Entrevistas */
+            entrevistas: number;
+        };
+        /**
+         * EntrevistasMesRead
+         * @description GET /casos-ept/entrevistas-mes: casos con entrevistas en el mes y totales por epetista.
+         */
+        EntrevistasMesRead: {
+            /** Mes */
+            mes: string;
+            /** Casos */
+            casos: components["schemas"]["CasoEptResumenRead"][];
+            /** Por Epetista */
+            por_epetista: components["schemas"]["EntrevistasEpetista"][];
         };
         /**
          * EsquemaIndicacionBody
@@ -8562,11 +8701,13 @@ export interface operations {
             };
         };
     };
-    listar_por_paciente_api_v1_casos_ept_get: {
+    listar_api_v1_casos_ept_get: {
         parameters: {
-            query: {
+            query?: {
                 /** @description Paciente cuyos casos EPT se listan */
-                paciente_id: number;
+                paciente_id?: number | null;
+                /** @description Sin paciente: filtra por estado (Q-023c) */
+                estado?: components["schemas"]["EstadoEpt"] | null;
             };
             header?: never;
             path?: never;
@@ -8614,6 +8755,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CasoEptRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    entrevistas_del_mes_api_v1_casos_ept_entrevistas_mes_get: {
+        parameters: {
+            query: {
+                /** @description AAAA-MM */
+                mes: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntrevistasMesRead"];
                 };
             };
             /** @description Validation Error */

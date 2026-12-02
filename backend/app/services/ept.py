@@ -20,7 +20,7 @@ from app.domain.enums_alertas import EstadoAlerta
 from app.domain.enums_ept import EstadoCumplimiento, EstadoEpt
 from app.models.alertas import AlertaNotif
 from app.models.ingreso import Ingreso
-from app.models.ept import CasoEpt, ContactoEpt, PlazoEpt, ProcesoEpt
+from app.models.ept import CasoEpt, ContactoEpt, EntrevistaEpt, PlazoEpt, ProcesoEpt
 from app.models.paciente import Paciente
 from app.schemas.ept import (
     CasoEptCreate,
@@ -119,10 +119,47 @@ def crear_caso_ept(db: Session, data: CasoEptCreate) -> CasoEpt:
         estado=estado,
         razon_social=data.razon_social,
         unidad_cargo_horario=data.unidad_cargo_horario,
+        folio_ept=data.folio_ept,
+        observaciones=data.observaciones,
+        informe_realizado=data.informe_realizado,
+        aplica_portal=data.aplica_portal,
+        obstaculizaciones=data.obstaculizaciones,
     )
+    caso.portal_peritaje = data.portal_peritaje if caso.portal_peritaje_habilitado else None
     db.add(caso)
     db.flush()
+    if data.fechas_entrevista:
+        reemplazar_entrevistas(db, caso, data.fechas_entrevista)
     return caso
+
+
+def reemplazar_entrevistas(db: Session, caso: CasoEpt, fechas: list[date]) -> None:
+    """Q-023e: deja exactamente estas fechas de entrevista (sin repetir, ordenadas).
+
+    El N° de entrevistas del proceso pasa a ser la cantidad de fechas.
+    """
+    for e in list(caso.entrevistas):
+        caso.entrevistas.remove(e)
+    db.flush()
+    for f in sorted(set(fechas)):
+        caso.entrevistas.append(EntrevistaEpt(fecha=f))
+    proceso = db.scalars(select(ProcesoEpt).where(ProcesoEpt.caso_ept_id == caso.id)).first()
+    if proceso is not None:
+        proceso.num_entrevistas = len(set(fechas))
+    db.flush()
+
+
+def _aplicar_portal(db: Session, caso: CasoEpt) -> None:
+    """Q-023g: sin portal no hay plazo de portal; con portal y sin plazo, se calcula el
+    automático. QA-014: fuera de Biobío y La Araucanía, «portal peritaje» no aplica."""
+    plazo = db.scalars(select(PlazoEpt).where(PlazoEpt.caso_ept_id == caso.id)).first()
+    if not caso.portal_peritaje_habilitado:
+        caso.portal_peritaje = None
+    if not caso.aplica_portal_efectivo:
+        if plazo is not None:
+            plazo.plazo_portal_isl = None
+    elif plazo is not None and plazo.plazo_portal_isl is None:
+        plazo.plazo_portal_isl = plazos_sugeridos(db, caso)[1]
 
 
 def _unir(factores) -> str | None:
@@ -143,7 +180,11 @@ def actualizar_caso_ept(db: Session, caso: CasoEpt, data: CasoEptUpdate) -> Caso
         caso.factores_adicionales = _unir(
             [f for f in caso.factores_adicionales.split(",") if f and f != principal]
         )
-    for campo, valor in data.model_dump(exclude_none=True, exclude={"factores_adicionales"}).items():
+    if data.fechas_entrevista is not None:
+        reemplazar_entrevistas(db, caso, data.fechas_entrevista)
+    for campo, valor in data.model_dump(
+        exclude_none=True, exclude={"factores_adicionales", "fechas_entrevista"}
+    ).items():
         if campo == "factor_riesgo" and valor is not None:
             valor = valor.value if hasattr(valor, "value") else valor
         if campo == "estado" and valor is not None:
@@ -152,6 +193,7 @@ def actualizar_caso_ept(db: Session, caso: CasoEpt, data: CasoEptUpdate) -> Caso
     # si se cambia corresponde_ept a False, actualizar estado
     if data.corresponde_ept is False:
         caso.estado = EstadoEpt.NO_CORRESPONDE.value
+    _aplicar_portal(db, caso)
     db.flush()
     return caso
 
@@ -168,19 +210,66 @@ def listar_casos_ept_por_paciente(db: Session, paciente_id: int) -> list[dict]:
         .where(Ingreso.paciente_id == paciente_id)
         .order_by(CasoEpt.fecha_ingreso_ept.desc(), CasoEpt.id.desc())
     ).all()
-    resultado = []
-    for caso, folio, fecha_ingreso in filas:
-        plazo = caso.plazo
-        resultado.append(
-            {
-                **{c.key: getattr(caso, c.key) for c in CasoEpt.__table__.columns},
-                "folio": folio,
-                "fecha_ingreso": fecha_ingreso,
-                "plazo_informe_ept": plazo.plazo_informe_ept if plazo else None,
-                "plazo_portal_isl": plazo.plazo_portal_isl if plazo else None,
-                "fecha_envio": plazo.fecha_envio if plazo else None,
-            }
+    return [_resumen(caso, folio, fecha_ingreso) for caso, folio, fecha_ingreso in filas]
+
+
+def _resumen(caso: CasoEpt, folio: str, fecha_ingreso: date, **extra) -> dict:
+    plazo = caso.plazo
+    proceso = caso.proceso
+    return {
+        **{c.key: getattr(caso, c.key) for c in CasoEpt.__table__.columns},
+        "fechas_entrevista": caso.fechas_entrevista,
+        "aplica_portal_efectivo": caso.aplica_portal_efectivo,
+        "portal_peritaje_habilitado": caso.portal_peritaje_habilitado,
+        "num_entrevistas": len(caso.entrevistas) or (proceso.num_entrevistas if proceso else 0),
+        "folio": folio,
+        "fecha_ingreso": fecha_ingreso,
+        "plazo_informe_ept": plazo.plazo_informe_ept if plazo else None,
+        "plazo_portal_isl": plazo.plazo_portal_isl if plazo else None,
+        "fecha_envio": plazo.fecha_envio if plazo else None,
+        **extra,
+    }
+
+
+def listar_casos_ept(
+    db: Session,
+    *,
+    estado: str | None = None,
+    mes: tuple[int, int] | None = None,
+) -> list[dict]:
+    """Casos EPT de todos los pacientes (Q-023c / Q-023d).
+
+    ``estado`` filtra por estado del caso (p. ej. «abierto»). ``mes`` = (año, mes) deja solo
+    los casos con entrevistas en ese mes y agrega ``entrevistas_mes`` (cuántas). Más
+    recientes primero.
+    """
+    stmt = (
+        select(CasoEpt, Ingreso.folio, Ingreso.fecha_ingreso)
+        .join(Ingreso, CasoEpt.ingreso_id == Ingreso.id)
+        .order_by(CasoEpt.fecha_ingreso_ept.desc(), CasoEpt.id.desc())
+    )
+    if estado:
+        stmt = stmt.where(CasoEpt.estado == estado)
+    desde = hasta = None
+    if mes is not None:
+        anio, m = mes
+        desde = date(anio, m, 1)
+        hasta = date(anio + (m == 12), m % 12 + 1, 1) - timedelta(days=1)
+        stmt = stmt.where(
+            select(EntrevistaEpt.id)
+            .where(
+                EntrevistaEpt.caso_ept_id == CasoEpt.id,
+                EntrevistaEpt.fecha >= desde,
+                EntrevistaEpt.fecha <= hasta,
+            )
+            .exists()
         )
+    resultado = []
+    for caso, folio, fecha_ingreso in db.execute(stmt).all():
+        extra = {}
+        if desde is not None:
+            extra["entrevistas_mes"] = sum(1 for f in caso.fechas_entrevista if desde <= f <= hasta)
+        resultado.append(_resumen(caso, folio, fecha_ingreso, **extra))
     return resultado
 
 
@@ -311,7 +400,8 @@ def crear_proceso_ept(db: Session, data: ProcesoEptCreate, caso: CasoEpt) -> Pro
         plazo_insumos_empresa=data.plazo_insumos_empresa,
         hay_testigos=data.hay_testigos,
         testigos_cantidad=cantidad,
-        num_entrevistas=data.num_entrevistas or 0,
+        # Q-023e: con fechas de entrevista registradas, el N° es la cantidad de fechas.
+        num_entrevistas=len(caso.entrevistas) or data.num_entrevistas or 0,
         insumos_eista=data.insumos_eista,
         doc_incumplimiento=data.doc_incumplimiento,
         observaciones=data.observaciones,
@@ -480,7 +570,8 @@ def crear_plazo_ept(db: Session, data: PlazoEptCreate, caso: CasoEpt) -> PlazoEp
     plazo = PlazoEpt(
         caso_ept_id=caso.id,
         plazo_informe_ept=plazo_informe,
-        plazo_portal_isl=data.plazo_portal_isl or auto_isl,
+        # Q-023g: sin portal no hay plazo de portal.
+        plazo_portal_isl=(data.plazo_portal_isl or auto_isl) if caso.aplica_portal_efectivo else None,
         fecha_entrega_isl=data.fecha_entrega_isl,
         estado_informe=calcular_estado_cumplimiento(
             plazo_informe, None, hoy
@@ -526,6 +617,8 @@ def actualizar_plazo_ept(
 
     for campo, valor in data.model_dump(exclude_none=True).items():
         setattr(plazo, campo, valor)
+    if not caso.aplica_portal_efectivo:  # Q-023g
+        plazo.plazo_portal_isl = None
 
     hoy = date.today()
     # recalcular estados tras la actualización

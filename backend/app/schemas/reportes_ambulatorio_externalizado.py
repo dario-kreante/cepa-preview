@@ -29,6 +29,8 @@ class AmbulatorioItem(BaseModel):
     monto_total: int | None
     folio: str
     programa: str | None
+    # «SALUTEM» (atención) o «EPT» (entrevista, informe o portal; QA-014).
+    origen: str = "SALUTEM"
 
 
 class ReporteAmbulatorioResponse(BaseModel):

@@ -61,6 +61,14 @@ class FilaAmbulatorio:
     monto_total: int | None
     folio: str
     programa: str | None
+    origen: str = "SALUTEM"
+
+
+# QA-014 (QA 25-11): prestaciones del Seguimiento EPT que van al Ambulatorio aunque el
+# paciente no tenga atenciones en el mes.
+GLOSA_ENTREVISTA_EPT = "Entrevista EPT"
+GLOSA_INFORME_EPT = "Informe EPT"
+GLOSA_PORTAL_PERITAJE = "Carga portal peritaje"
 
 
 def _texto(valor) -> str | None:
@@ -126,7 +134,10 @@ def construir_filas(
         stmt = stmt.where(Paciente.region == region)
     filas = db.execute(stmt.order_by(Cita.fecha.asc(), Paciente.nombre.asc(), Cita.id.asc())).all()
     if not filas:
-        return []
+        # QA-014: las prestaciones EPT salen aunque no haya atenciones en el período.
+        resultado = _filas_ept(db, desde, hasta, programa=programa, region=region, odas=None)
+        resultado.sort(key=lambda f: (f.fecha, f.hora or "", f.nombre, f.cita_id))
+        return resultado
 
     # Órdenes de todos los ingresos de cada paciente: la ODA puede estar en otro folio.
     paciente_ids = {p.id for _, _, p in filas}
@@ -199,8 +210,92 @@ def construir_filas(
                 programa=ing.programa,
             )
         )
+    resultado.extend(_filas_ept(db, desde, hasta, programa=programa, region=region, odas=None))
     resultado.sort(key=lambda f: (f.fecha, f.hora or "", f.nombre, f.cita_id))
     return resultado
+
+
+def _filas_ept(
+    db: Session,
+    desde: date,
+    hasta: date,
+    *,
+    programa: str | None,
+    region: str | None,
+    odas: dict[int, list[Oda]] | None,
+) -> list[FilaAmbulatorio]:
+    """QA-014: una fila por entrevista EPT del período, una por informe EPT enviado en el
+    período (informe = Sí) y una por carga en el portal de peritaje (portal = Sí, con la
+    fecha de entrega ISL). ``cita_id`` negativo: no son citas."""
+    from app.models.ept import CasoEpt, EntrevistaEpt, PlazoEpt
+
+    stmt = (
+        select(CasoEpt, Ingreso, Paciente)
+        .join(Ingreso, CasoEpt.ingreso_id == Ingreso.id)
+        .join(Paciente, Ingreso.paciente_id == Paciente.id)
+    )
+    stmt = aplicar_programa(stmt, programa)
+    if region is not None:
+        stmt = stmt.where(Paciente.region == region)
+    en_periodo = lambda d: d is not None and desde <= d <= hasta  # noqa: E731
+    eventos: list[tuple[int, str, date, CasoEpt, Ingreso, Paciente]] = []
+    casos = db.execute(
+        stmt.where(
+            select(EntrevistaEpt.id).where(
+                EntrevistaEpt.caso_ept_id == CasoEpt.id,
+                EntrevistaEpt.fecha >= desde,
+                EntrevistaEpt.fecha <= hasta,
+            ).exists()
+            | select(PlazoEpt.id).where(
+                PlazoEpt.caso_ept_id == CasoEpt.id,
+                ((PlazoEpt.fecha_envio >= desde) & (PlazoEpt.fecha_envio <= hasta))
+                | ((PlazoEpt.fecha_entrega_isl >= desde) & (PlazoEpt.fecha_entrega_isl <= hasta)),
+            ).exists()
+        )
+    ).all()
+    for caso, ing, pac in casos:
+        for e in caso.entrevistas:
+            if en_periodo(e.fecha):
+                eventos.append((-(e.id * 10 + 1), GLOSA_ENTREVISTA_EPT, e.fecha, caso, ing, pac))
+        plazo = caso.plazo
+        if plazo is not None and caso.informe_realizado and en_periodo(plazo.fecha_envio):
+            eventos.append((-(caso.id * 10 + 2), GLOSA_INFORME_EPT, plazo.fecha_envio, caso, ing, pac))
+        if plazo is not None and caso.portal_peritaje and en_periodo(plazo.fecha_entrega_isl):
+            eventos.append(
+                (-(caso.id * 10 + 3), GLOSA_PORTAL_PERITAJE, plazo.fecha_entrega_isl, caso, ing, pac)
+            )
+    if not eventos:
+        return []
+    if odas is None:
+        odas = defaultdict(list)
+        ids = {p.id for *_, p in eventos}
+        for lote in lotes(ids):
+            for oda, pid in db.execute(
+                select(Oda, Ingreso.paciente_id)
+                .join(Ingreso, Oda.ingreso_id == Ingreso.id)
+                .where(Ingreso.paciente_id.in_(lote))
+            ).all():
+                odas[pid].append(oda)
+    filas = []
+    for cid, glosa, fecha, caso, ing, pac in eventos:
+        region_nombre, cod_region, comuna, cod_comuna = _ubicacion(pac)
+        orden = oda_que_cubre(odas.get(pac.id, []), fecha)
+        opa = oda = None
+        if orden is not None:
+            if tipo_visible(orden.tipo_orden) == "OPA":
+                opa = orden.identificador
+            else:
+                oda = orden.identificador
+        filas.append(
+            FilaAmbulatorio(
+                cita_id=cid, region=region_nombre, codigo_region=cod_region, comuna=comuna,
+                codigo_comuna=cod_comuna, numero_cuenta=None, opa=opa, oda=oda, rut=pac.rut,
+                nombre=pac.nombre, cantidad=1, codigo_prestacion=None, glosa_prestacion=glosa,
+                fecha=fecha, hora=None, monto_neto=None, iva=None, monto_total=None,
+                folio=ing.folio, programa=ing.programa, origen="EPT",
+            )
+        )
+    return filas
 
 
 # ── Excel ──────────────────────────────────────────────────────────────────────

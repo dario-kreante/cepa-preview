@@ -225,3 +225,52 @@ def test_excel_con_el_formato_de_la_plataforma_isl(as_coordinacion, db_session):
     assert datos["Código prestación"] == "6" and datos["Hora"] == "10:00"
     assert datos["Cantidad"] == 1 and datos["Monto total"] == "—"
     assert datos["Folio"] == ing.folio
+
+
+# ── QA-014 (QA 25-11): prestaciones del Seguimiento EPT ──────────────────────
+
+
+def test_entrevistas_informe_y_portal_ept_aunque_no_haya_atenciones(as_coordinacion, db_session):
+    from app.models.ept import CasoEpt, EntrevistaEpt, PlazoEpt
+
+    ing = _caso(db_session, nombre="Amb EPT", region="Biobío", comuna="Concepción")
+    caso = CasoEpt(
+        ingreso_id=ing.id, mes="2031-03", fecha_ingreso_ept=date(2031, 2, 20),
+        nombre_trabajador="Amb EPT", rut_trabajador="20000000-5", region_trabajador="Biobío",
+        eista="Ana", factor_riesgo="sobrecarga", informe_realizado=True, portal_peritaje=True,
+    )
+    db_session.add(caso)
+    db_session.flush()
+    db_session.add_all([
+        EntrevistaEpt(caso_ept_id=caso.id, fecha=date(2031, 3, 4)),
+        EntrevistaEpt(caso_ept_id=caso.id, fecha=date(2031, 3, 11)),
+        EntrevistaEpt(caso_ept_id=caso.id, fecha=date(2031, 2, 25)),  # fuera del período
+        PlazoEpt(caso_ept_id=caso.id, fecha_envio=date(2031, 3, 15), fecha_entrega_isl=date(2031, 3, 18)),
+    ])
+    db_session.commit()
+
+    filas = _filas(as_coordinacion, "Amb EPT")
+    assert [(f["fecha"], f["glosa_prestacion"], f["origen"]) for f in filas] == [
+        ("2031-03-04", "Entrevista EPT", "EPT"),
+        ("2031-03-11", "Entrevista EPT", "EPT"),
+        ("2031-03-15", "Informe EPT", "EPT"),
+        ("2031-03-18", "Carga portal peritaje", "EPT"),
+    ]
+    assert {f["folio"] for f in filas} == {ing.folio}
+    assert filas[0]["codigo_region"] == "08"
+
+
+def test_informe_no_realizado_no_sale(as_coordinacion, db_session):
+    from app.models.ept import CasoEpt, PlazoEpt
+
+    ing = _caso(db_session, nombre="Amb EPT No")
+    caso = CasoEpt(
+        ingreso_id=ing.id, mes="2031-03", fecha_ingreso_ept=date(2031, 2, 20),
+        nombre_trabajador="x", rut_trabajador="20000000-5", region_trabajador="Maule",
+        eista="Ana", factor_riesgo="sobrecarga", informe_realizado=False,
+    )
+    db_session.add(caso)
+    db_session.flush()
+    db_session.add(PlazoEpt(caso_ept_id=caso.id, fecha_envio=date(2031, 3, 15)))
+    db_session.commit()
+    assert _filas(as_coordinacion, "Amb EPT No") == []

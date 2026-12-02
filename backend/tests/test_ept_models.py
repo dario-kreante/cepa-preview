@@ -23,6 +23,13 @@ def test_tabla_caso_ept_columnas():
         "estado",
         "razon_social",
         "unidad_cargo_horario",
+        # QA 25-11 (migración 1590)
+        "folio_ept",
+        "observaciones",
+        "informe_realizado",
+        "aplica_portal",
+        "portal_peritaje",
+        "obstaculizaciones",
         "created_at",
         "updated_at",
     }
