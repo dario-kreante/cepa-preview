@@ -39,7 +39,7 @@ from app.services.salutem_sync.filtro import cruce_con_paciente
 from app.services.cobertura_oda import oda_que_cubre
 from app.services.excel import planilla
 from app.services.montos_prestacion import Tarifario
-from app.services.reporte_odas import aplicar_programa, tipo_visible
+from app.services.reporte_odas import aplicar_programa, aplicar_region, tipo_visible
 
 SEPARADOR = " / "
 
@@ -206,8 +206,7 @@ def construir_filas(
         .where(Cita.estado == "realizada", Cita.fecha >= desde, Cita.fecha <= hasta)
     )
     stmt = aplicar_programa(stmt, programa)
-    if region is not None:
-        stmt = stmt.where(Paciente.region == region)
+    stmt = aplicar_region(db, stmt, region)
     filas = db.execute(stmt.order_by(Cita.fecha.asc(), Paciente.nombre.asc(), Cita.id.asc())).all()
     if not filas:
         # QA-014: las prestaciones EPT salen aunque no haya atenciones en el período.
@@ -347,8 +346,7 @@ def _filas_ept(
         .join(Paciente, Ingreso.paciente_id == Paciente.id)
     )
     stmt = aplicar_programa(stmt, programa)
-    if region is not None:
-        stmt = stmt.where(Paciente.region == region)
+    stmt = aplicar_region(db, stmt, region)
     en_periodo = lambda d: d is not None and desde <= d <= hasta  # noqa: E731
     # (id, código, glosa, fecha, cantidad, caso, ingreso, paciente)
     eventos: list[tuple] = []

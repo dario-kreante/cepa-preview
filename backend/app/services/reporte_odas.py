@@ -23,6 +23,7 @@ from sqlalchemy import and_, func, select, true
 from sqlalchemy.orm import Session, aliased
 
 from app.agendamiento.salutem import lotes
+from app.domain.comunas import codigo_region
 from app.domain.enums import EstadoCaso
 from app.models.cita import Cita
 from app.models.ingreso import Ingreso
@@ -58,6 +59,19 @@ def tipo_visible(tipo_orden: str | None) -> str | None:
     if clave in ("opa", "opaep"):
         return "OPA"
     return tipo_orden.strip()
+
+
+def aplicar_region(db: Session, stmt, region: str | None):
+    """Filtro por región tolerante a cómo quedó escrita (Q-022): «Maule» trae también a los
+    pacientes guardados como «Región del Maule». Si la región no se reconoce, compara exacto."""
+    if region is None:
+        return stmt
+    codigo = codigo_region(region)
+    if codigo is None:
+        return stmt.where(Paciente.region == region)
+    escritas = db.scalars(select(Paciente.region).where(Paciente.region.is_not(None)).distinct()).all()
+    variantes = sorted({region, *(r for r in escritas if codigo_region(r) == codigo)})
+    return stmt.where(Paciente.region.in_(variantes))
 
 
 def aplicar_programa(stmt, programa: str | None):
@@ -113,8 +127,7 @@ def construir_filas_vencidas(
         )
     )
     stmt = aplicar_programa(stmt, programa)
-    if region is not None:
-        stmt = stmt.where(Paciente.region == region)
+    stmt = aplicar_region(db, stmt, region)
     if comuna is not None:
         stmt = stmt.where(Paciente.comuna == comuna)
     rows = db.execute(stmt.order_by(Oda.fecha_vencimiento.asc(), Oda.id.asc())).all()
@@ -258,8 +271,7 @@ def _filas_atendidos_sin_oda(
         .where(Ingreso.estado == EstadoCaso.ACTIVO.value, realizada, ~con_orden)
     )
     stmt = aplicar_programa(stmt, programa)
-    if region is not None:
-        stmt = stmt.where(Paciente.region == region)
+    stmt = aplicar_region(db, stmt, region)
     if comuna is not None:
         stmt = stmt.where(Paciente.comuna == comuna)
     rows = db.execute(stmt.order_by(Paciente.nombre.asc(), Ingreso.id.asc())).all()
