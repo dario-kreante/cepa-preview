@@ -20,18 +20,19 @@ from __future__ import annotations
 
 from collections import defaultdict
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, time
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.agendamiento.salutem import lotes
-from app.domain.comunas import REGIONES, buscar_comuna, codigo_region
+from app.domain.comunas import REGIONES, buscar_comuna, clave_texto, codigo_region
 from app.models.cita import Cita
 from app.models.ingreso import Ingreso
 from app.models.oda import Oda
 from app.models.paciente import Paciente
-from app.models.salutem_copia import SalutemAtencion, SalutemCita
+from app.models.salutem_copia import SalutemAtencion, SalutemCita, SalutemPersona
+from app.services.salutem_sync.filtro import cruce_con_paciente
 from app.services.cobertura_oda import oda_que_cubre
 from app.services.excel import planilla
 from app.services.reporte_odas import aplicar_programa, tipo_visible
@@ -66,9 +67,49 @@ class FilaAmbulatorio:
 
 # QA-014 (QA 25-11): prestaciones del Seguimiento EPT que van al Ambulatorio aunque el
 # paciente no tenga atenciones en el mes.
-GLOSA_ENTREVISTA_EPT = "Entrevista EPT"
-GLOSA_INFORME_EPT = "Informe EPT"
-GLOSA_PORTAL_PERITAJE = "Carga portal peritaje"
+# Glosas y códigos como en la planilla de la plataforma ISL (Ejemplo Ambulatorio, 23-11).
+GLOSA_ENTREVISTA_EPT = "EVALUACIÓN DE PUESTO DE TRABAJO"
+CODIGO_ENTREVISTA_EPT = "CISL3001002"
+GLOSA_INFORME_EPT = "INFORME DE EPT"
+CODIGO_INFORME_EPT = "CISL0103003"
+GLOSA_PORTAL_PERITAJE = "PORTAL PERITAJE"
+GLOSA_OBSTACULIZACION = "OBSTACULIZACIÓN"
+
+# QA-015 (QA 25-11): prestaciones que no se pagan y no van al Ambulatorio. Se comparan sin
+# tildes ni mayúsculas, como fragmento del nombre («Epícrisis Administrativa» cuenta).
+PRESTACIONES_NO_PAGADAS = (
+    "contencion psicologica",
+    "evaluacion medica papt",
+    "epicrisis",
+    "gestion administrativa",
+    "registro de primera acogida",
+)
+
+
+def no_se_paga(glosa: str | None) -> bool:
+    if not glosa:
+        return False
+    clave = clave_texto(glosa)
+    return any(p in clave for p in PRESTACIONES_NO_PAGADAS)
+
+
+def _es_convenio_isl(origen: object) -> bool:
+    """QA-015: origen de la persona en SALUTEM «Convenio ISL …» (Maule, Biobío, …)."""
+    return isinstance(origen, str) and "convenio isl" in clave_texto(origen)
+
+
+def _es_particular(financiador: object) -> bool:
+    return isinstance(financiador, str) and clave_texto(financiador) == "particular"
+
+
+def formato_rut(rut: str | None) -> str | None:
+    """RUT de la plantilla de carga: sin puntos y con guion («12345678-9»)."""
+    if not rut:
+        return rut
+    limpio = rut.replace(".", "").replace("-", "").replace(" ", "").upper()
+    if len(limpio) < 2:
+        return rut
+    return f"{limpio[:-1]}-{limpio[-1]}"
 
 
 def _texto(valor) -> str | None:
@@ -165,8 +206,26 @@ def construir_filas(
         ).all():
             contenido_atencion[cid] = contenido or {}
 
+    # QA-015: origen de la persona en SALUTEM (Convenio ISL …).
+    origen_de: dict[int, object] = {}
+    for lote in lotes(paciente_ids):
+        for pid, contenido in db.execute(
+            select(Paciente.id, SalutemPersona.contenido)
+            .join(SalutemPersona, cruce_con_paciente())
+            .where(Paciente.id.in_(lote))
+        ).all():
+            origen_de.setdefault(pid, (contenido or {}).get("origen"))
+
     resultado: list[FilaAmbulatorio] = []
     for cita, ing, pac in filas:
+        c_cita = contenido_cita.get(cita.salutem_cita_id or -1)
+        c_atencion = contenido_atencion.get(cita.salutem_cita_id or -1)
+        # QA-015: solo origen Convenio ISL y sin financiador Particular.
+        if not _es_convenio_isl(origen_de.get(pac.id)):
+            continue
+        financiador = (c_cita or {}).get("financiadorNombre") or (c_atencion or {}).get("financiadorNombre")
+        if _es_particular(financiador):
+            continue
         region_nombre, cod_region, comuna, cod_comuna = _ubicacion(pac)
         orden = oda_que_cubre(odas.get(pac.id, []), cita.fecha)
         opa = oda = None
@@ -176,15 +235,19 @@ def construir_filas(
             else:
                 oda = orden.identificador
 
-        c_cita = contenido_cita.get(cita.salutem_cita_id or -1)
-        c_atencion = contenido_atencion.get(cita.salutem_cita_id or -1)
         prestaciones = prestaciones_de(c_cita) or prestaciones_de(c_atencion)
         if prestaciones:
+            # QA-015: las prestaciones que no se pagan no van; sin ninguna, la atención tampoco.
+            prestaciones = [(c, n) for c, n in prestaciones if not no_se_paga(n)]
+            if not prestaciones:
+                continue
             codigo = _unir([c for c, _ in prestaciones])
             glosa = _unir([n for _, n in prestaciones])
         else:
             codigo = None
             glosa = _texto(cita.especialidad) or _texto(ing.especialidad)
+            if no_se_paga(glosa):
+                continue
 
         resultado.append(
             FilaAmbulatorio(
@@ -196,7 +259,7 @@ def construir_filas(
                 numero_cuenta=None,
                 opa=opa,
                 oda=oda,
-                rut=pac.rut,
+                rut=formato_rut(pac.rut),
                 nombre=pac.nombre,
                 cantidad=1,
                 codigo_prestacion=codigo,
@@ -224,9 +287,10 @@ def _filas_ept(
     region: str | None,
     odas: dict[int, list[Oda]] | None,
 ) -> list[FilaAmbulatorio]:
-    """QA-014: una fila por entrevista EPT del período, una por informe EPT enviado en el
-    período (informe = Sí) y una por carga en el portal de peritaje (portal = Sí, con la
-    fecha de entrega ISL). ``cita_id`` negativo: no son citas."""
+    """QA-014: por caso EPT, una fila «Evaluación de puesto de trabajo» con la cantidad de
+    entrevistas del período, una por informe enviado en el período (informe = Sí), una por
+    carga en el portal de peritaje (portal = Sí, con la fecha de entrega ISL) y una por
+    obstaculización. ``cita_id`` negativo: no son citas."""
     from app.models.ept import CasoEpt, EntrevistaEpt, PlazoEpt
 
     stmt = (
@@ -238,7 +302,8 @@ def _filas_ept(
     if region is not None:
         stmt = stmt.where(Paciente.region == region)
     en_periodo = lambda d: d is not None and desde <= d <= hasta  # noqa: E731
-    eventos: list[tuple[int, str, date, CasoEpt, Ingreso, Paciente]] = []
+    # (id, código, glosa, fecha, cantidad, caso, ingreso, paciente)
+    eventos: list[tuple] = []
     casos = db.execute(
         stmt.where(
             select(EntrevistaEpt.id).where(
@@ -254,21 +319,29 @@ def _filas_ept(
         )
     ).all()
     for caso, ing, pac in casos:
-        for e in caso.entrevistas:
-            if en_periodo(e.fecha):
-                eventos.append((-(e.id * 10 + 1), GLOSA_ENTREVISTA_EPT, e.fecha, caso, ing, pac))
+        base = -(caso.id * 10)
+        entrevistas = [f for f in caso.fechas_entrevista if en_periodo(f)]
+        if entrevistas:
+            # Una fila por caso con la cantidad de entrevistas del período (la última fecha).
+            eventos.append((base - 1, CODIGO_ENTREVISTA_EPT, GLOSA_ENTREVISTA_EPT, max(entrevistas),
+                            len(entrevistas), caso, ing, pac))
         plazo = caso.plazo
-        if plazo is not None and caso.informe_realizado and en_periodo(plazo.fecha_envio):
-            eventos.append((-(caso.id * 10 + 2), GLOSA_INFORME_EPT, plazo.fecha_envio, caso, ing, pac))
-        if plazo is not None and caso.portal_peritaje and en_periodo(plazo.fecha_entrega_isl):
-            eventos.append(
-                (-(caso.id * 10 + 3), GLOSA_PORTAL_PERITAJE, plazo.fecha_entrega_isl, caso, ing, pac)
-            )
+        envio = plazo.fecha_envio if plazo is not None else None
+        if caso.informe_realizado and en_periodo(envio):
+            eventos.append((base - 2, CODIGO_INFORME_EPT, GLOSA_INFORME_EPT, envio, 1, caso, ing, pac))
+        entrega = plazo.fecha_entrega_isl if plazo is not None else None
+        if caso.portal_peritaje and caso.portal_peritaje_habilitado and en_periodo(entrega):
+            eventos.append((base - 3, None, GLOSA_PORTAL_PERITAJE, entrega, 1, caso, ing, pac))
+        # Obstaculización: va con el envío del informe del período o, si no, con las entrevistas.
+        if (caso.obstaculizaciones or "").strip():
+            fecha_obs = envio if en_periodo(envio) else (max(entrevistas) if entrevistas else None)
+            if fecha_obs is not None:
+                eventos.append((base - 4, None, GLOSA_OBSTACULIZACION, fecha_obs, 1, caso, ing, pac))
     if not eventos:
         return []
     if odas is None:
         odas = defaultdict(list)
-        ids = {p.id for *_, p in eventos}
+        ids = {e[-1].id for e in eventos}
         for lote in lotes(ids):
             for oda, pid in db.execute(
                 select(Oda, Ingreso.paciente_id)
@@ -277,7 +350,7 @@ def _filas_ept(
             ).all():
                 odas[pid].append(oda)
     filas = []
-    for cid, glosa, fecha, caso, ing, pac in eventos:
+    for cid, codigo, glosa, fecha, cantidad, caso, ing, pac in eventos:
         region_nombre, cod_region, comuna, cod_comuna = _ubicacion(pac)
         orden = oda_que_cubre(odas.get(pac.id, []), fecha)
         opa = oda = None
@@ -289,8 +362,9 @@ def _filas_ept(
         filas.append(
             FilaAmbulatorio(
                 cita_id=cid, region=region_nombre, codigo_region=cod_region, comuna=comuna,
-                codigo_comuna=cod_comuna, numero_cuenta=None, opa=opa, oda=oda, rut=pac.rut,
-                nombre=pac.nombre, cantidad=1, codigo_prestacion=None, glosa_prestacion=glosa,
+                codigo_comuna=cod_comuna, numero_cuenta=None, opa=opa, oda=oda,
+                rut=formato_rut(pac.rut), nombre=pac.nombre, cantidad=cantidad,
+                codigo_prestacion=codigo, glosa_prestacion=glosa,
                 fecha=fecha, hora=None, monto_neto=None, iva=None, monto_total=None,
                 folio=ing.folio, programa=ing.programa, origen="EPT",
             )
@@ -312,6 +386,17 @@ def _codigo_numerico(codigo: str | None) -> int | str | None:
     return int(codigo) if codigo and codigo.isdigit() else codigo
 
 
+def _hora_excel(hora: str | None) -> time | str | None:
+    """«09:30» → hora de Excel (como HORA_PRESTACION de la plantilla); si no se entiende, el texto."""
+    if not hora:
+        return None
+    try:
+        h, m = hora.split(":")[:2]
+        return time(int(h), int(m))
+    except ValueError:
+        return hora
+
+
 def generar_excel(filas: list[FilaAmbulatorio]) -> bytes:
     return planilla(
         "Ambulatorio",
@@ -320,7 +405,7 @@ def generar_excel(filas: list[FilaAmbulatorio]) -> bytes:
             [
                 f.region, _codigo_numerico(f.codigo_region), f.comuna,
                 _codigo_numerico(f.codigo_comuna), f.numero_cuenta, f.opa, f.oda, f.rut,
-                f.nombre, f.cantidad, f.codigo_prestacion, f.glosa_prestacion, f.fecha, f.hora,
+                f.nombre, f.cantidad, f.codigo_prestacion, f.glosa_prestacion, f.fecha, _hora_excel(f.hora),
                 f.monto_neto, f.iva, f.monto_total, f.folio, f.programa,
             ]
             for f in filas

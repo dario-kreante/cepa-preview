@@ -7,7 +7,7 @@ quedan como texto).
 
 import io
 from collections.abc import Iterable, Sequence
-from datetime import date, datetime
+from datetime import date, datetime, time
 from typing import Any
 
 from openpyxl import Workbook
@@ -58,6 +58,8 @@ def planilla(
         for c in fila:
             if isinstance(c.value, (date, datetime)):
                 c.number_format = _FORMATO_FECHA
+            elif isinstance(c.value, time):
+                c.number_format = "hh:mm"
     ultima = get_column_letter(len(encabezados))
     ws.freeze_panes = "A2"
     ws.auto_filter.ref = f"A1:{ultima}{max(ws.max_row, 1)}"
