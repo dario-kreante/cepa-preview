@@ -2,7 +2,7 @@
 
 from datetime import datetime, timezone
 
-from sqlalchemy import delete, inspect, select
+from sqlalchemy import delete, insert, inspect, select
 from sqlalchemy.orm import Session
 
 from app.db.session import engine
@@ -169,15 +169,16 @@ def test_la_migracion_siembra_los_cerrados_y_baja_limpia():
                 ("M1520-B", "cerrado", None),  # cerrado antes de QA-011: sin motivo, no se siembra
                 ("M1520-C", "activo", None),
             ):
-                ing = Ingreso(
-                    paciente_id=paciente_id, folio=folio, fecha_ingreso=cuando.date(),
-                    tipo_derivacion="DIAT", tipo_ingreso="convenio", estado=estado,
-                    motivo_cierre=motivo, fecha_cierre=cuando if motivo else None,
-                    cierre_usuario="coord_x" if motivo else None,
-                )
-                s.add(ing)
-                s.flush()
-                ids.append(ing.id)
+                # Insert de Core con columnas explícitas: el modelo ya trae columnas
+                # posteriores a 1510 (p. ej. ingreso_anterior_id, 1620).
+                ids.append(s.execute(
+                    insert(Ingreso).values(
+                        paciente_id=paciente_id, folio=folio, fecha_ingreso=cuando.date(),
+                        tipo_derivacion="DIAT", tipo_ingreso="convenio", estado=estado,
+                        motivo_cierre=motivo, fecha_cierre=cuando if motivo else None,
+                        cierre_usuario="coord_x" if motivo else None,
+                    ).returning(Ingreso.id)
+                ).scalar_one())
             s.commit()
         command.upgrade(cfg, "head")
         with Session(bind=engine) as s:
