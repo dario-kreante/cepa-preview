@@ -136,8 +136,13 @@ def crear_caso_ept(db: Session, data: CasoEptCreate) -> CasoEpt:
 def reemplazar_entrevistas(db: Session, caso: CasoEpt, fechas: list[date]) -> None:
     """Q-023e: deja exactamente estas fechas de entrevista (sin repetir, ordenadas).
 
-    El N° de entrevistas del proceso pasa a ser la cantidad de fechas.
+    El N° de entrevistas del proceso pasa a ser la cantidad de fechas, salvo que el caso no
+    tuviera fechas y lleguen vacías: así un caso antiguo (N° escrito a mano, sin fechas) no
+    pierde su número al guardar otra cosa.
     """
+    habia = len(caso.entrevistas)
+    if not habia and not fechas:
+        return
     for e in list(caso.entrevistas):
         caso.entrevistas.remove(e)
     db.flush()
@@ -166,6 +171,12 @@ def _unir(factores) -> str | None:
     return ",".join(f.value if hasattr(f, "value") else f for f in factores) or None
 
 
+_CAMPOS_ANULABLES = {
+    "folio_ept", "observaciones", "informe_realizado", "aplica_portal", "portal_peritaje",
+    "obstaculizaciones",
+}
+
+
 def actualizar_caso_ept(db: Session, caso: CasoEpt, data: CasoEptUpdate) -> CasoEpt:
     principal = data.factor_riesgo.value if data.factor_riesgo else caso.factor_riesgo
     if data.factores_adicionales is not None:
@@ -182,8 +193,13 @@ def actualizar_caso_ept(db: Session, caso: CasoEpt, data: CasoEptUpdate) -> Caso
         )
     if data.fechas_entrevista is not None:
         reemplazar_entrevistas(db, caso, data.fechas_entrevista)
+    aplica_portal_antes = caso.aplica_portal_efectivo
+    region_antes = caso.region_trabajador
+    # QA 25-11: estos campos se pueden volver a «sin registrar» (null explícito).
+    for campo, valor in data.model_dump(exclude_unset=True, include=_CAMPOS_ANULABLES).items():
+        setattr(caso, campo, valor)
     for campo, valor in data.model_dump(
-        exclude_none=True, exclude={"factores_adicionales", "fechas_entrevista"}
+        exclude_none=True, exclude={"factores_adicionales", "fechas_entrevista", *_CAMPOS_ANULABLES}
     ).items():
         if campo == "factor_riesgo" and valor is not None:
             valor = valor.value if hasattr(valor, "value") else valor
@@ -193,7 +209,12 @@ def actualizar_caso_ept(db: Session, caso: CasoEpt, data: CasoEptUpdate) -> Caso
     # si se cambia corresponde_ept a False, actualizar estado
     if data.corresponde_ept is False:
         caso.estado = EstadoEpt.NO_CORRESPONDE.value
-    _aplicar_portal(db, caso)
+    # Solo si cambió el portal o la región: un PATCH de otra cosa no crea plazos ni alertas
+    # de portal en casos antiguos.
+    if caso.aplica_portal_efectivo != aplica_portal_antes or caso.region_trabajador != region_antes:
+        _aplicar_portal(db, caso)
+    elif not caso.portal_peritaje_habilitado:
+        caso.portal_peritaje = None
     db.flush()
     return caso
 

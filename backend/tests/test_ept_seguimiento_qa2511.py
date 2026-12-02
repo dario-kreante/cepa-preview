@@ -138,3 +138,29 @@ def test_fechas_de_entrevista_fijan_el_numero_del_proceso(as_admin, ingreso_fixt
     assert r.json()["num_entrevistas"] == 2
     as_admin.patch(f"{BASE}/{caso['id']}", json={"fechas_entrevista": ["2026-11-05"]})
     assert as_admin.get(f"{BASE}/{caso['id']}/proceso").json()["num_entrevistas"] == 1
+
+
+def test_guardar_sin_cambiar_fechas_no_borra_el_numero_de_entrevistas(as_admin, ingreso_fixture):
+    """Caso antiguo: N° de entrevistas escrito a mano, sin fechas. Un PATCH con [] no lo pisa."""
+    caso = as_admin.post(BASE, json=_payload(ingreso_fixture.id)).json()
+    as_admin.post(f"{BASE}/{caso['id']}/proceso", json={"caso_ept_id": caso["id"], "num_entrevistas": 3})
+    r = as_admin.patch(f"{BASE}/{caso['id']}", json={"fechas_entrevista": [], "informe_realizado": True})
+    assert r.status_code == 200, r.text
+    assert as_admin.get(f"{BASE}/{caso['id']}/proceso").json()["num_entrevistas"] == 3
+
+
+def test_patch_sin_tocar_el_portal_no_crea_plazo_de_portal(as_admin, db_session, ingreso_fixture):
+    from app.models.ept import PlazoEpt
+
+    caso = as_admin.post(BASE, json=_payload(ingreso_fixture.id)).json()
+    db_session.add(PlazoEpt(caso_ept_id=caso["id"], plazo_informe_ept=date(2026, 1, 25)))
+    db_session.commit()
+    as_admin.patch(f"{BASE}/{caso['id']}", json={"observaciones": "x"})
+    assert as_admin.get(f"{BASE}/{caso['id']}/plazos").json()["plazo_portal_isl"] is None
+
+
+def test_se_puede_volver_a_sin_registrar(as_admin, ingreso_fixture):
+    caso = as_admin.post(BASE, json=_payload(ingreso_fixture.id, folio_ept="EPT-1")).json()
+    as_admin.patch(f"{BASE}/{caso['id']}", json={"informe_realizado": True})
+    r = as_admin.patch(f"{BASE}/{caso['id']}", json={"informe_realizado": None, "folio_ept": None})
+    assert (r.json()["informe_realizado"], r.json()["folio_ept"]) == (None, None)

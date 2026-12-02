@@ -137,4 +137,26 @@ describe("Seguimiento EPT — QA 25-11", () => {
     await userEvent.click(screen.getByTestId("btn-editar-seguimiento"));
     expect(screen.getByTestId("portal-no-aplica")).toBeInTheDocument();
   });
+
+  it("sin tocar las fechas no las envía (no pisa el N° de entrevistas)", async () => {
+    let body: Record<string, unknown> | null = null;
+    server.use(
+      http.get(`${BASE}/api/v1/casos-ept`, () => HttpResponse.json([])),
+      http.get(`${BASE}/api/v1/casos-ept/:id`, () => HttpResponse.json({ ...CASO, fechas_entrevista: [] })),
+      http.get(`${BASE}/api/v1/casos-ept/:id/contactos`, () => HttpResponse.json([])),
+      http.get(`${BASE}/api/v1/casos-ept/:id/proceso`, () => new HttpResponse(null, { status: 404 })),
+      http.get(`${BASE}/api/v1/casos-ept/:id/plazos`, () => new HttpResponse(null, { status: 404 })),
+      http.patch(`${BASE}/api/v1/casos-ept/:id`, async ({ request }) => {
+        body = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json(CASO);
+      }),
+    );
+    renderPage("/ept?caso=55");
+    await userEvent.click(await screen.findByTestId("btn-editar-seguimiento"));
+    await userEvent.selectOptions(screen.getByLabelText("Informe EPT"), "no");
+    await userEvent.click(screen.getByTestId("btn-guardar-seguimiento"));
+    await waitFor(() => expect(body).not.toBeNull());
+    expect(body).not.toHaveProperty("fechas_entrevista");
+    expect(body).toMatchObject({ informe_realizado: false });
+  });
 });

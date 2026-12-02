@@ -52,12 +52,16 @@ function Formulario({ caso, onListo }: { caso: CasoEptRead; onListo: () => void 
     setNueva("");
   }
 
+  const originales = [...(caso.fechas_entrevista ?? [])].sort().join(",");
+  const cambiaronFechas = [...fechas].sort().join(",") !== originales;
+
   async function guardar() {
     try {
       await actualizar.mutateAsync({
         casoId: caso.id,
         body: {
-          fechas_entrevista: fechas,
+          // Solo si cambiaron: un caso antiguo sin fechas conserva su N° de entrevistas.
+          ...(cambiaronFechas ? { fechas_entrevista: fechas } : {}),
           informe_realizado: deSiNo(informe),
           aplica_portal: aplicaPortal === "si",
           portal_peritaje: caso.portal_peritaje_habilitado ? deSiNo(portal) : null,
