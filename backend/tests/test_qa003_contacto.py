@@ -99,3 +99,22 @@ def test_comuna_desconocida_conserva_la_region(as_admin, db_session):
     assert r.status_code == 201, r.text
     db_session.expire_all()
     assert db_session.get(Paciente, p.id).region == "Maule"
+
+
+def test_completar_contacto_audita_y_trata_vacio_como_nulo(db_session):
+    from sqlalchemy import select
+
+    from app.models.audit_log import AuditLog
+
+    _persona(db_session, 7500, identificacion="33333333-3", comuna="Talca", telefonoMovil="+56933333333")
+    p = Paciente(nombre="ELSA", rut="333333333", estado_registro="completo",
+                 region="Biobío", comuna="Talca", telefono="", correo="e@x.cl")
+    db_session.add(p)
+    db_session.flush()
+
+    assert completar_contacto(db_session) == 1
+    assert (p.telefono, p.region) == ("+56933333333", "Maule")
+    [traza] = db_session.scalars(
+        select(AuditLog).where(AuditLog.entity == "paciente", AuditLog.entity_id == str(p.id))
+    ).all()
+    assert "region=Biobío" in traza.valor_anterior and "region=Maule" in traza.valor_nuevo

@@ -441,9 +441,16 @@ describe("ReportesPage — ODA vencidas: carga, columnas, gestión, filtro y Exc
     const clic = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
     renderPage("/reportes?tab=odas");
     await screen.findByText("Paciente Prueba");
+    // Sin consultar, el Excel sigue con lo que está en pantalla (sin filtro).
     fireEvent.change(screen.getByTestId("filtro-programa"), { target: { value: "pipt" } });
     fireEvent.click(screen.getByTestId("btn-excel-odas"));
-    await waitFor(() => expect(clic).toHaveBeenCalled());
+    await waitFor(() => expect(clic).toHaveBeenCalledTimes(1));
+    expect(pedido).toBe("");
+    // Tras consultar, el Excel usa el filtro consultado.
+    fireEvent.click(screen.getByTestId("btn-generar-reporte"));
+    await waitFor(() => expect(screen.queryByText("Consultando…")).toBeNull());
+    fireEvent.click(screen.getByTestId("btn-excel-odas"));
+    await waitFor(() => expect(clic).toHaveBeenCalledTimes(2));
     expect(pedido).toBe("?programa=pipt");
     expect(crear).toHaveBeenCalled();
     clic.mockRestore();

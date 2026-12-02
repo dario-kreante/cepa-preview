@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, time, timezone
 from typing import Any
 
-from sqlalchemy import and_, exists, select
+from sqlalchemy import and_, exists, or_, select
 from sqlalchemy.orm import Session
 
 from app.audit.service import record_audit
@@ -202,38 +202,55 @@ def resolver_alerta_borrador(db: Session, paciente_id: int) -> None:
     db.flush()
 
 
-def completar_contacto(db: Session) -> int:
-    """Rellena con SALUTEM los datos de contacto vacíos de los pacientes ya vinculados (QA-003).
+def _vacio(col):
+    """Vacío igual en Postgres y Oracle (en Oracle '' ya es NULL)."""
+    return or_(col.is_(None), col == "")
 
-    Solo completa lo que está vacío en SIGE (comuna, teléfono, correo y la región deducida
-    de la comuna): nunca pisa un dato que el CEPA ya escribió. Repara además las fichas que
-    quedaron en blanco cuando el alta borraba lo que traía el borrador. Devuelve cuántos
-    pacientes cambiaron.
+
+def completar_contacto(db: Session) -> int:
+    """Rellena con SALUTEM los datos de contacto vacíos de los pacientes ya vinculados (QA-003)
+    y corrige la región que no corresponde a la comuna (QA 25-11). Cada cambio queda auditado.
+
+    Solo completa lo que está vacío en SIGE (comuna, teléfono, correo): nunca pisa un dato que
+    el CEPA escribió. La copia de SALUTEM (JSON) solo se lee para los pacientes con algún dato
+    vacío; la región se revisa con las columnas del paciente. Devuelve cuántos cambiaron.
     """
-    # Se revisan todos los vinculados: además de lo vacío, se corrige la región que no
-    # corresponde a la comuna (QA-003, QA 25-11).
-    filas = db.execute(select(Paciente, SalutemPersona).join(SalutemPersona, cruce_con_paciente())).all()
-    cambiados: set[int] = set()
-    for paciente, persona in filas:
-        if paciente.id in cambiados:
-            continue
-        c = persona.contenido or {}
+    cambios: dict[int, dict[str, tuple[object, object]]] = {}
+
+    con_vacios = db.execute(
+        select(Paciente, SalutemPersona.contenido)
+        .join(SalutemPersona, cruce_con_paciente())
+        .where(or_(_vacio(Paciente.comuna), _vacio(Paciente.telefono), _vacio(Paciente.correo)))
+        .order_by(Paciente.id, SalutemPersona.salutem_id)
+    ).all()
+    for paciente, contenido in con_vacios:
+        c = contenido or {}
         nuevos = {
             "comuna": _texto(c.get("comuna"), 80),
             "telefono": _telefono(c),
             "correo": _texto(c.get("email"), 120),
         }
-        cambio = False
         for campo, valor in nuevos.items():
-            if getattr(paciente, campo) is None and valor:
+            if not getattr(paciente, campo) and valor:
+                cambios.setdefault(paciente.id, {})[campo] = (getattr(paciente, campo), valor)
                 setattr(paciente, campo, valor)
-                cambio = True
+
+    # Región: solo pacientes vinculados con comuna (sin leer el JSON de SALUTEM).
+    vinculados = exists().where(cruce_con_paciente())
+    for paciente in db.scalars(
+        select(Paciente).where(vinculados, Paciente.comuna.is_not(None)).order_by(Paciente.id)
+    ):
         region = region_coherente(paciente.region, paciente.comuna)
         if region and region != paciente.region:
+            cambios.setdefault(paciente.id, {})["region"] = (paciente.region, region)
             paciente.region = region
-            cambio = True
-        if cambio:
-            cambiados.add(paciente.id)
-    if cambiados:
+
+    for pid, campos in cambios.items():
+        record_audit(
+            db, actor=ACTOR, action="UPDATE", entity="paciente", entity_id=str(pid),
+            valor_anterior="|".join(f"{k}={a}" for k, (a, _) in campos.items()),
+            valor_nuevo="|".join(f"{k}={n}" for k, (_, n) in campos.items()),
+        )
+    if cambios:
         db.flush()
-    return len(cambiados)
+    return len(cambios)

@@ -245,6 +245,9 @@ function Vencidas({ autoCargar }: { autoCargar: boolean }) {
   const [programa, setPrograma] = useState<ProgramaFiltro | "">("");
   const [region, setRegion] = useState("");
   const filtros = { programa: programa || undefined, region: region || undefined };
+  // El Excel trae lo que se ve en pantalla: los filtros de la última consulta, no los que
+  // quedaron elegidos en los selectores sin consultar.
+  const [consultados, setConsultados] = useState<typeof filtros>({});
   const [cargaAbierta, setCargaAbierta] = useState(false);
   // Gestión cambiada en esta sesión (se ve de inmediato; el backend es la fuente de verdad).
   const [gestion, setGestion] = useState<Record<number, EstadoGestion>>({});
@@ -252,6 +255,7 @@ function Vencidas({ autoCargar }: { autoCargar: boolean }) {
   async function consultar() {
     try {
       await m.mutateAsync(filtros);
+      setConsultados(filtros);
       setGestion({});
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Error");
@@ -279,7 +283,7 @@ function Vencidas({ autoCargar }: { autoCargar: boolean }) {
 
   async function descargar() {
     try {
-      await excel.mutateAsync(filtros);
+      await excel.mutateAsync(consultados);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Error");
     }
