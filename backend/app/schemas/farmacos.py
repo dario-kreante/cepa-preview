@@ -65,6 +65,16 @@ class EsquemaIndicacionBody(BaseModel):
     extra_sistema: bool = False
 
 
+class EsquemaIndicacionUpdate(BaseModel):
+    """Q-020: corrección de una indicación (solo los campos enviados)."""
+
+    medicamento: str | None = None
+    dosis: str | None = None
+    frecuencia: FrecuenciaFarmaco | None = None
+    extra_sistema: bool | None = None
+    vigente: bool | None = None
+
+
 class EsquemaIndicacionRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -75,6 +85,7 @@ class EsquemaIndicacionRead(BaseModel):
     frecuencia: FrecuenciaFarmaco
     extra_sistema: bool
     vigente: bool
+    anulada: bool = False
     created_at: datetime
 
 
@@ -179,6 +190,16 @@ class SeguimTratamientoBody(BaseModel):
         return self
 
 
+class SeguimTratamientoUpdate(BaseModel):
+    """Q-021: corrección de un seguimiento (solo los campos enviados)."""
+
+    disminucion_farmacos: bool | None = None
+    plan_disminucion: str | None = None
+    cambio_esquema: bool | None = None
+    detalle_cambio: str | None = None
+    observaciones: str | None = None
+
+
 class SeguimTratamientoRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -189,6 +210,7 @@ class SeguimTratamientoRead(BaseModel):
     cambio_esquema: bool
     detalle_cambio: str | None
     observaciones: str | None
+    anulado: bool = False
     created_at: datetime
     updated_at: datetime
 

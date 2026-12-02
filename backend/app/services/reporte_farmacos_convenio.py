@@ -17,7 +17,7 @@ from datetime import date, datetime, time, timedelta, timezone
 from typing import Literal
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import select
+from sqlalchemy import false, select
 from sqlalchemy.orm import Session
 
 from app.domain.farmacos_convenio import Clasificador, ItemCanasta, ItemExternalizado
@@ -117,7 +117,11 @@ def construir_filas(
     indicaciones = db.execute(
         base.add_columns(EsquemaIndicacion)
         .join(EsquemaIndicacion, EsquemaIndicacion.registro_id == RegistroFarmacologico.id)
-        .where(EsquemaIndicacion.created_at >= inicio, EsquemaIndicacion.created_at < fin)
+        .where(
+            EsquemaIndicacion.created_at >= inicio,
+            EsquemaIndicacion.created_at < fin,
+            EsquemaIndicacion.anulada == false(),  # Q-020: las anuladas no cuentan
+        )
     ).all()
     for _reg_id, ing, pac, ind in indicaciones:
         dosis = SEPARADOR.join(x for x in (ind.dosis, ind.frecuencia) if x) or None

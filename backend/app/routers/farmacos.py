@@ -21,6 +21,7 @@ from app.schemas.farmacos import (
     AlertaRead,
     EsquemaIndicacionBody,
     EsquemaIndicacionRead,
+    EsquemaIndicacionUpdate,
     RecetaBody,
     RecetaRead,
     RegistroFarmacologicoCreate,
@@ -28,6 +29,7 @@ from app.schemas.farmacos import (
     RegistroFarmacologicoUpdate,
     SeguimTratamientoBody,
     SeguimTratamientoRead,
+    SeguimTratamientoUpdate,
 )
 from app.services.farmacos import (
     agregar_indicacion,
@@ -35,11 +37,15 @@ from app.services.farmacos import (
     crear_o_reactivar_registro,
     crear_receta,
     crear_seguimiento,
+    editar_indicacion,
+    editar_seguimiento,
     generar_alertas_revision,
     listar_indicaciones,
     listar_recetas,
     listar_seguimientos,
+    obtener_indicacion,
     obtener_registro_por_ingreso,
+    obtener_seguimiento,
 )
 from app.services.farmacos_sugeridos import sugerir_farmacos
 
@@ -312,3 +318,87 @@ def crear_seguimiento_endpoint(
 def listar_seguimientos_endpoint(ingreso_id: int, db: Session = Depends(get_db)):
     registro = _registro_para_listar(db, ingreso_id)
     return [] if registro is None else listar_seguimientos(db, registro.id)
+
+
+# ── Q-020 / Q-021 (QA 25-11): corregir o anular indicaciones y seguimientos ──
+
+
+def _auditar(db, actor: str, accion: str, entidad: str, entidad_id: int) -> None:
+    record_audit(db, actor=actor, action=accion, entity=entidad, entity_id=str(entidad_id))
+
+
+@router.patch(
+    "/{ingreso_id}/esquema/{indicacion_id}",
+    response_model=EsquemaIndicacionRead,
+    dependencies=[Depends(_writer)],
+)
+def editar_indicacion_endpoint(
+    ingreso_id: int,
+    indicacion_id: int,
+    payload: EsquemaIndicacionUpdate,
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+    ind = editar_indicacion(db, obtener_indicacion(db, ingreso_id, indicacion_id), payload)
+    _auditar(db, current_user.username, "UPDATE", "esquema_indicacion", ind.id)
+    db.commit()
+    db.refresh(ind)
+    return ind
+
+
+@router.post(
+    "/{ingreso_id}/esquema/{indicacion_id}/anular",
+    response_model=EsquemaIndicacionRead,
+    dependencies=[Depends(_writer)],
+)
+def anular_indicacion_endpoint(
+    ingreso_id: int,
+    indicacion_id: int,
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+    ind = obtener_indicacion(db, ingreso_id, indicacion_id)
+    ind.anulada = True
+    ind.vigente = False
+    _auditar(db, current_user.username, "ANULAR", "esquema_indicacion", ind.id)
+    db.commit()
+    db.refresh(ind)
+    return ind
+
+
+@router.patch(
+    "/{ingreso_id}/seguimiento/{seguimiento_id}",
+    response_model=SeguimTratamientoRead,
+    dependencies=[Depends(_writer)],
+)
+def editar_seguimiento_endpoint(
+    ingreso_id: int,
+    seguimiento_id: int,
+    payload: SeguimTratamientoUpdate,
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+    seg = editar_seguimiento(db, obtener_seguimiento(db, ingreso_id, seguimiento_id), payload)
+    _auditar(db, current_user.username, "UPDATE", "seguim_tratamiento", seg.id)
+    db.commit()
+    db.refresh(seg)
+    return seg
+
+
+@router.post(
+    "/{ingreso_id}/seguimiento/{seguimiento_id}/anular",
+    response_model=SeguimTratamientoRead,
+    dependencies=[Depends(_writer)],
+)
+def anular_seguimiento_endpoint(
+    ingreso_id: int,
+    seguimiento_id: int,
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+    seg = obtener_seguimiento(db, ingreso_id, seguimiento_id)
+    seg.anulado = True
+    _auditar(db, current_user.username, "ANULAR", "seguim_tratamiento", seg.id)
+    db.commit()
+    db.refresh(seg)
+    return seg

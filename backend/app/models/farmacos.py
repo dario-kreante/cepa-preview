@@ -16,6 +16,7 @@ from sqlalchemy import (
     Identity,
     String,
     Text,
+    false,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -81,6 +82,10 @@ class EsquemaIndicacion(Base):
     frecuencia: Mapped[str] = mapped_column(String(40), nullable=False)
     extra_sistema: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     vigente: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    # Q-020 (QA 25-11; migración 1600): cargada por error. No se borra; sale de los reportes.
+    anulada: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=false(), nullable=False
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, nullable=False
     )
@@ -133,6 +138,10 @@ class SeguimTratamiento(Base):
     cambio_esquema: Mapped[bool] = mapped_column(Boolean, nullable=False)
     detalle_cambio: Mapped[str | None] = mapped_column(Text, nullable=True)
     observaciones: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Q-021 (QA 25-11; migración 1600): cargado por error. No se borra.
+    anulado: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=false(), nullable=False
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, nullable=False
     )
