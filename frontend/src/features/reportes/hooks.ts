@@ -14,7 +14,7 @@ import {
   reporteOperativo,
   type EstadoGestion,
   type FiltroAmbulatorio,
-  type ProgramaFiltro,
+  type FiltrosOdasVencidas,
   type RangoFechas,
 } from "./api";
 
@@ -41,7 +41,7 @@ export function useReporteLicencias() {
 
 export function useReporteOdasVencidas() {
   return useMutation({
-    mutationFn: (programa: ProgramaFiltro | void) => reporteOdasVencidas(programa || undefined),
+    mutationFn: (filtros: FiltrosOdasVencidas | void) => reporteOdasVencidas(filtros || {}),
   });
 }
 
@@ -60,8 +60,7 @@ export function useCambiarGestionOda() {
 
 export function useDescargarOdasExcel() {
   return useMutation({
-    mutationFn: (programa: ProgramaFiltro | void) =>
-      descargarOdasVencidasExcel(programa || undefined),
+    mutationFn: (filtros: FiltrosOdasVencidas | void) => descargarOdasVencidasExcel(filtros || {}),
   });
 }
 

@@ -79,11 +79,21 @@ export type ReporteODAEstadoResponse =
   components["schemas"]["ReporteODAEstadoResponse"];
 
 /** GET /api/v1/reportes/odas-vencidas — sin filtros obligatorios. */
+/** Filtros del reporte de ODAS vencidas; la tabla y el Excel usan los mismos (Q-022). */
+export interface FiltrosOdasVencidas {
+  programa?: ProgramaFiltro;
+  region?: string;
+}
+
+function queryOdas(f: FiltrosOdasVencidas = {}): { programa?: string; region?: string } {
+  return { programa: f.programa || undefined, region: f.region || undefined };
+}
+
 export async function reporteOdasVencidas(
-  programa?: ProgramaFiltro,
+  filtros: FiltrosOdasVencidas = {},
 ): Promise<ReporteODASVencidasResponse> {
   const { data, error } = await api.GET("/api/v1/reportes/odas-vencidas", {
-    params: { query: programa ? { programa } : {} },
+    params: { query: queryOdas(filtros) },
   });
   if (error || !data)
     throw new Error("No se pudo generar el reporte de ODAS vencidas");
@@ -116,11 +126,11 @@ export async function cambiarGestionOda(
 
 /** GET /api/v1/reportes/odas-vencidas/excel — descarga la tabla (mismo filtro) como .xlsx. */
 export async function descargarOdasVencidasExcel(
-  programa?: ProgramaFiltro,
+  filtros: FiltrosOdasVencidas = {},
 ): Promise<void> {
   const { data, error } = await api.GET(
     "/api/v1/reportes/odas-vencidas/excel",
-    { params: { query: programa ? { programa } : {} }, parseAs: "blob" },
+    { params: { query: queryOdas(filtros) }, parseAs: "blob" },
   );
   if (error || !data) throw new Error("No se pudo descargar el Excel");
   const url = URL.createObjectURL(data as Blob);

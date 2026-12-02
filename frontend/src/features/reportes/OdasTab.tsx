@@ -5,6 +5,7 @@
  *    filtro por programa y descarga en Excel.
  */
 import { useEffect, useState } from "react";
+import { REGIONES_CHILE } from "@/lib/regiones";
 import { toast } from "sonner";
 import { Download, FileText, Upload } from "lucide-react";
 import { useAuth } from "@/lib/auth/AuthContext";
@@ -242,13 +243,15 @@ function Vencidas({ autoCargar }: { autoCargar: boolean }) {
   const excel = useDescargarOdasExcel();
   const { rol } = useAuth();
   const [programa, setPrograma] = useState<ProgramaFiltro | "">("");
+  const [region, setRegion] = useState("");
+  const filtros = { programa: programa || undefined, region: region || undefined };
   const [cargaAbierta, setCargaAbierta] = useState(false);
   // Gestión cambiada en esta sesión (se ve de inmediato; el backend es la fuente de verdad).
   const [gestion, setGestion] = useState<Record<number, EstadoGestion>>({});
 
   async function consultar() {
     try {
-      await m.mutateAsync(programa || undefined);
+      await m.mutateAsync(filtros);
       setGestion({});
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Error");
@@ -276,7 +279,7 @@ function Vencidas({ autoCargar }: { autoCargar: boolean }) {
 
   async function descargar() {
     try {
-      await excel.mutateAsync(programa || undefined);
+      await excel.mutateAsync(filtros);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Error");
     }
@@ -300,6 +303,23 @@ function Vencidas({ autoCargar }: { autoCargar: boolean }) {
                 {PROGRAMAS.map(([v, t]) => (
                   <option key={v} value={v}>
                     {t}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <Label htmlFor="f-region-odas">Región</Label>
+              <select
+                id="f-region-odas"
+                data-testid="filtro-region-odas"
+                value={region}
+                onChange={(e) => setRegion(e.target.value)}
+                className={cn(SELECT_CLS, "block")}
+              >
+                <option value="">Todas</option>
+                {REGIONES_CHILE.map((r) => (
+                  <option key={r} value={r}>
+                    {r}
                   </option>
                 ))}
               </select>
