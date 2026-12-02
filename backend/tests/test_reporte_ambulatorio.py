@@ -229,7 +229,7 @@ def test_excel_con_el_formato_de_la_plataforma_isl(as_coordinacion, db_session):
         "Los Ríos", 14, "Valdivia", 14101
     )
     assert datos["ODA"] == "5550009" and datos["OPA"] == "—"
-    assert datos["Código prestación"] == "6" and datos["Hora"] == "10:00"
+    assert datos["Código prestación"] == "6" and str(datos["Hora"])[:5] == "10:00"  # hora de Excel
     assert datos["Cantidad"] == 1 and datos["Monto total"] == "—"
     assert datos["Folio"] == ing.folio
 
