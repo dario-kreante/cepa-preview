@@ -85,6 +85,8 @@ class FilaVencida:
     paciente: Paciente
     ordenes: list[OrdenFila] = field(default_factory=list)
     fechas_atencion: list[date] = field(default_factory=list)
+    # QA-005 (QA 25-11): glosa de la prestación de cada fecha de atención (para el Excel).
+    glosas: dict[date, str] = field(default_factory=dict, repr=False)
     cobertura: Literal["CUBRE", "SOLICITAR"] = "SOLICITAR"
     # Todas las órdenes del paciente (para evaluar la cobertura) y sus ingresos.
     pool: list[Oda] = field(default_factory=list, repr=False)
@@ -180,7 +182,48 @@ def construir_filas_vencidas(
     resultado.extend(
         _filas_atendidos_sin_oda(db, hoy, programa=programa, region=region, comuna=comuna)
     )
+    _asignar_glosas(db, resultado, hoy)
     return resultado
+
+
+def _glosas(db: Session, ingreso_ids: set[int], hoy: date) -> dict[int, dict[date, str]]:
+    """QA-005: glosa de las atenciones realizadas por ingreso y fecha: las prestaciones de la
+    cita en SALUTEM o, sin ellas, la especialidad. Varias el mismo día van con « / »."""
+    from app.models.salutem_copia import SalutemCita
+    from app.services.reporte_ambulatorio import prestaciones_de
+
+    citas: list[tuple[int, date, str | None, int | None]] = []
+    for lote in lotes(ingreso_ids):
+        citas += db.execute(
+            select(Cita.ingreso_id, Cita.fecha, Cita.especialidad, Cita.salutem_cita_id).where(
+                Cita.ingreso_id.in_(lote), Cita.estado == "realizada", Cita.fecha <= hoy
+            )
+        ).all()
+    contenido: dict[int, dict] = {}
+    for lote in lotes({c[3] for c in citas if c[3] is not None}):
+        for cid, cont in db.execute(
+            select(SalutemCita.cita_id, SalutemCita.contenido).where(SalutemCita.cita_id.in_(lote))
+        ).all():
+            contenido[cid] = cont or {}
+    por: dict[int, dict[date, list[str]]] = defaultdict(lambda: defaultdict(list))
+    for ingreso_id, fecha, especialidad, cid in citas:
+        nombres = [n for _, n in prestaciones_de(contenido.get(cid)) if n] if cid else []
+        for g in nombres or ([especialidad.strip()] if especialidad and especialidad.strip() else []):
+            if g not in por[ingreso_id][fecha]:
+                por[ingreso_id][fecha].append(g)
+    return {i: {f: SEPARADOR.join(gs) for f, gs in d.items()} for i, d in por.items()}
+
+
+def _asignar_glosas(db: Session, filas: list[FilaVencida], hoy: date) -> None:
+    ids = {i for f in filas for i in (f.ingreso_ids or {f.ingreso.id})}
+    if not ids:
+        return
+    glosas = _glosas(db, ids, hoy)
+    for f in filas:
+        for i in f.ingreso_ids or {f.ingreso.id}:
+            for fecha, g in glosas.get(i, {}).items():
+                if fecha in f.fechas_atencion:
+                    f.glosas[fecha] = SEPARADOR.join(x for x in (f.glosas.get(fecha), g) if x)
 
 
 def _filas_atendidos_sin_oda(
@@ -254,8 +297,8 @@ def _filas_atendidos_sin_oda(
 # ── Excel ──────────────────────────────────────────────────────────────────────
 
 ENCABEZADOS_EXCEL = (
-    "Folio", "Nombre", "RUT", "Programa", "Región", "Comuna", "Fecha de atención",
-    "N° ODA/OPA", "Tipo", "Fecha inicio", "Fecha término", "Cobertura", "Estado de gestión",
+    "Folio", "Nombre", "RUT", "Programa", "Región", "Comuna", "Glosa de la prestación",
+    "Fecha de la prestación", "N° ODA/OPA", "Tipo", "Fecha inicio", "Fecha término", "Cobertura", "Estado de gestión",
 )
 
 
@@ -289,7 +332,8 @@ def generar_excel(filas: list[FilaVencida]) -> bytes:
                 ordenes = _ordenes_de(f, dia)
                 yield [
                     f.ingreso.folio, f.paciente.nombre, f.paciente.rut, f.ingreso.programa,
-                    f.paciente.region, f.paciente.comuna, dia,
+                    f.paciente.region, f.paciente.comuna,
+                    f.glosas.get(dia) if dia else None, dia,
                     _unir([o.identificador for o in ordenes]),
                     _unir([o.tipo or SIN_DATO for o in ordenes]),
                     _unir([_fecha(o.fecha_inicio) for o in ordenes]),
@@ -302,7 +346,7 @@ def generar_excel(filas: list[FilaVencida]) -> bytes:
         "ODA vencidas",
         ENCABEZADOS_EXCEL,
         filas_excel(),
-        anchos=(14, 32, 14, 18, 16, 16, 14, 20, 10, 14, 14, 12, 18),
+        anchos=(14, 32, 14, 18, 16, 16, 30, 14, 20, 10, 14, 14, 12, 18),
     )
 
 

@@ -146,6 +146,15 @@ class FilaReporteRead(BaseModel):
     tipo_ingreso: str | None = None
     programa: str | None = None
     convenio: str | None = None
+    # QA-004 (QA 25-11, columnas en amarillo del ejemplo de Pilar)
+    fecha_ingreso: datetime.date | None = None
+    profesional_medico: str | None = None
+    profesional_psiquiatra: str | None = None  # nombre o «No aplica»
+    profesional_psicologo: str | None = None
+    fecha_envio_caso: datetime.date | None = None  # Seguimiento EPT
+    reca: str | None = None  # Seguimiento reintegro
+    adherencia: float | None = None  # % realizadas / (realizadas + inasistencias)
+    tipo_alta: str | None = None
 
 
 class ReporteAuditoriaRead(BaseModel):

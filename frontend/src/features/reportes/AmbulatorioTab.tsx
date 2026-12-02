@@ -164,10 +164,13 @@ export function AmbulatorioTab() {
           </p>
         )}
         <p className="mt-2 max-w-3xl text-[12px] text-muted-foreground">
-          Una fila por atención realizada, con las columnas de la plataforma ISL. La ODA/OPA es la
-          orden registrada en SIGE que cubre la fecha; el código y la glosa son las prestaciones de
-          la cita en SALUTEM (o la especialidad si no las trae). SIGE no guarda el N° de cuenta ni
-          los montos: esas columnas quedan vacías.
+          Una fila por atención con estado Atendido de pacientes con origen Convenio ISL y sin
+          financiador Particular, con las columnas de la plataforma ISL. No incluye las prestaciones
+          que no se pagan (Contención psicológica, Evaluación médica PAPT, Epícrisis, Gestión
+          administrativa, Registro de primera acogida). Suma las prestaciones de Seguimiento EPT
+          (evaluación de puesto de trabajo, informe, portal peritaje, obstaculización) aunque no
+          haya atenciones. La ODA/OPA es la orden registrada en SIGE que cubre la fecha. SIGE no
+          guarda el N° de cuenta ni los montos: esas columnas quedan vacías.
         </p>
       </Card>
 
