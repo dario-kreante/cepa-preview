@@ -135,3 +135,17 @@ def test_csv_en_cp1252_y_sin_delimitador_reconocible():
 
     with pytest.raises(PlanillaInvalida):
         leer_planilla(b"rut\n11111111-1\n", "x.csv")
+
+
+def test_columnas_faltantes_mensaje_claro():
+    import pytest
+
+    from app.services.retiros_externalizado import PlanillaInvalida
+
+    # Sin Cantidad: se lee igual y se avisa.
+    r = leer_planilla(b"RUT;Medicamento;Fecha de retiro\n11111111-1;Sertralina;03-05-2031\n", "x.csv")
+    assert len(r.filas) == 1
+    assert any("Cantidad" in e for e in r.errores)
+    # Sin Fecha de retiro: no se puede decidir el retiro; error que nombra la columna.
+    with pytest.raises(PlanillaInvalida, match="Fecha de retiro"):
+        leer_planilla(b"RUT;Medicamento\n11111111-1;Sertralina\n", "x.csv")

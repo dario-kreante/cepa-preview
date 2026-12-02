@@ -213,7 +213,15 @@ def leer_planilla(contenido: bytes, nombre: str) -> ResultadoLectura:
         raise PlanillaInvalida(
             "No se encontraron las columnas RUT y Medicamento en las primeras filas de la planilla."
         )
+    if "fecha_retiro" not in mapa:
+        raise PlanillaInvalida(
+            "Falta la columna «Fecha de retiro» (se acepta también «Fecha dispensación» o «Fecha entrega»)."
+        )
     res = ResultadoLectura()
+    if "cantidad" not in mapa:
+        res.errores.append(
+            "La planilla no trae columna Cantidad: cada medicamento encontrado se toma como retirado completo."
+        )
     for n, celdas in enumerate(crudas[inicio:], start=inicio + 1):
         if len(res.filas) >= MAX_FILAS:
             res.errores.append(f"Se leyeron solo las primeras {MAX_FILAS} filas.")
