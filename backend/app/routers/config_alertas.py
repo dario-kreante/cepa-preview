@@ -9,18 +9,21 @@ from __future__ import annotations
 
 import json
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Response, UploadFile, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.audit.service import record_audit
 from app.auth.deps import require_role
 from app.db.session import get_db
-from app.models.config_alerta import ConfigAlerta, Festivo
+from app.models.config_alerta import AlertaDestinatario, ConfigAlerta, Festivo
 from app.schemas.config_alertas import (
     ConfigAlertaItem,
     ConfigAlertaRead,
+    DestinatarioBase,
+    DestinatarioRead,
     FestivoCreate,
+    ImportacionDestinatariosRead,
     FestivoRead,
 )
 from app.services.config_alertas import cargar_ventanas
@@ -140,3 +143,103 @@ def eliminar_festivo(
     )
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# ── COR-02: destinatarios de correo por tipo de alerta ───────────────────────
+
+MAX_BYTES_PLANILLA = 2 * 1024 * 1024
+
+
+def _destinatario_o_404(db: Session, destinatario_id: int) -> AlertaDestinatario:
+    d = db.get(AlertaDestinatario, destinatario_id)
+    if d is None:
+        raise HTTPException(status_code=404, detail="Destinatario no encontrado.")
+    return d
+
+
+def _correo_repetido(db: Session, tipo: str, correo: str, excepto: int | None = None) -> None:
+    q = select(AlertaDestinatario.id).where(AlertaDestinatario.tipo == tipo, AlertaDestinatario.correo == correo)
+    if excepto is not None:
+        q = q.where(AlertaDestinatario.id != excepto)
+    if db.scalars(q).first() is not None:
+        raise HTTPException(status_code=409, detail="Ese correo ya recibe este tipo de alerta.")
+
+
+@router.get("/destinatarios", response_model=list[DestinatarioRead])
+def listar_destinatarios(db: Session = Depends(get_db), _usuario=Depends(_lector)) -> list[DestinatarioRead]:
+    return list(db.scalars(select(AlertaDestinatario).order_by(AlertaDestinatario.tipo, AlertaDestinatario.nombre)))
+
+
+@router.post("/destinatarios", response_model=DestinatarioRead, status_code=status.HTTP_201_CREATED)
+def crear_destinatario(
+    payload: DestinatarioBase, db: Session = Depends(get_db), current_user=Depends(_escritor)
+) -> DestinatarioRead:
+    correo = str(payload.correo).lower()
+    _correo_repetido(db, payload.tipo.value, correo)
+    d = AlertaDestinatario(
+        tipo=payload.tipo.value, nombre=payload.nombre.strip(), correo=correo, ambito=payload.ambito,
+        activo=payload.activo, actualizado_por=current_user.username,
+    )
+    db.add(d)
+    db.flush()
+    record_audit(db, actor=current_user.username, action="CREATE", entity="alerta_destinatario",
+                 entity_id=str(d.id), valor_nuevo=f"{d.tipo}|{d.correo}")
+    db.commit()
+    db.refresh(d)
+    return d
+
+
+@router.put("/destinatarios/{destinatario_id}", response_model=DestinatarioRead)
+def editar_destinatario(
+    destinatario_id: int, payload: DestinatarioBase, db: Session = Depends(get_db),
+    current_user=Depends(_escritor),
+) -> DestinatarioRead:
+    """Cambia nombre, correo (p. ej. un reemplazo), tipo, ámbito o si está activo."""
+    d = _destinatario_o_404(db, destinatario_id)
+    correo = str(payload.correo).lower()
+    _correo_repetido(db, payload.tipo.value, correo, excepto=d.id)
+    anterior = f"{d.tipo}|{d.nombre}|{d.correo}|{d.activo}"
+    d.tipo, d.nombre, d.correo = payload.tipo.value, payload.nombre.strip(), correo
+    d.ambito, d.activo, d.actualizado_por = payload.ambito, payload.activo, current_user.username
+    record_audit(db, actor=current_user.username, action="UPDATE", entity="alerta_destinatario",
+                 entity_id=str(d.id), valor_anterior=anterior, valor_nuevo=f"{d.tipo}|{d.nombre}|{d.correo}|{d.activo}")
+    db.commit()
+    db.refresh(d)
+    return d
+
+
+@router.delete("/destinatarios/{destinatario_id}", status_code=status.HTTP_204_NO_CONTENT)
+def eliminar_destinatario(
+    destinatario_id: int, db: Session = Depends(get_db), current_user=Depends(_escritor)
+) -> Response:
+    d = _destinatario_o_404(db, destinatario_id)
+    record_audit(db, actor=current_user.username, action="DELETE", entity="alerta_destinatario",
+                 entity_id=str(d.id), valor_anterior=f"{d.tipo}|{d.correo}")
+    db.delete(d)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/destinatarios/importar", response_model=ImportacionDestinatariosRead)
+async def importar_destinatarios(
+    file: UploadFile, db: Session = Depends(get_db), current_user=Depends(_escritor)
+) -> ImportacionDestinatariosRead:
+    """Carga la planilla «Equipo administrativo CEPA-SIGE»: crea o reactiva destinatarios."""
+    from fastapi.concurrency import run_in_threadpool
+
+    from app.services.alerta_destinatarios import importar_planilla
+
+    if not (file.filename or "").lower().endswith(".xlsx"):
+        raise HTTPException(status_code=415, detail="La planilla debe ser .xlsx.")
+    contenido = await file.read(MAX_BYTES_PLANILLA + 1)
+    if len(contenido) > MAX_BYTES_PLANILLA:
+        raise HTTPException(status_code=413, detail="La planilla supera los 2 MB.")
+    try:
+        r = await run_in_threadpool(importar_planilla, db, contenido, current_user.username)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    record_audit(db, actor=current_user.username, action="CREATE", entity="alerta_destinatario",
+                 entity_id=f"importacion:{r.creados}+{r.actualizados}")
+    db.commit()
+    return ImportacionDestinatariosRead(creados=r.creados, actualizados=r.actualizados,
+                                        sin_tipo=r.sin_tipo, errores=r.errores)

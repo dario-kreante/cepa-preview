@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
 
 from app.domain.enums_alertas import TipoAlerta
 
@@ -38,3 +38,28 @@ class FestivoRead(BaseModel):
     id: int
     fecha: date
     descripcion: str
+
+
+class DestinatarioBase(BaseModel):
+    """COR-02: quién recibe por correo un tipo de alerta."""
+
+    tipo: TipoAlerta
+    nombre: str = Field(min_length=1, max_length=120)
+    correo: EmailStr
+    ambito: str | None = Field(None, max_length=200)
+    activo: bool = True
+
+
+class DestinatarioRead(DestinatarioBase):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    correo: str
+    actualizado_por: str | None = None
+
+
+class ImportacionDestinatariosRead(BaseModel):
+    creados: int
+    actualizados: int
+    sin_tipo: list[str]
+    errores: list[str]
