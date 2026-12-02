@@ -99,6 +99,10 @@ class ControlMedico(Base):
     # se compara en Python, nunca con ``=`` en SQL. Cuáles son addendum se decide al leer
     # (app.domain.addendum).
     notas_salutem: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # QA-010c (migración 1620): campos «Medidas de mitigación» y «Verificación de medidas» de
+    # la ficha de SALUTEM, tal como vienen.
+    medidas_mitigacion: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    verificacion_medidas: Mapped[str | None] = mapped_column(String(20), nullable=True)
 
     @property
     def notas(self) -> list[dict[str, Any]]:

@@ -67,7 +67,8 @@ def test_enum_tipo_alerta_contiene_todos_los_tipos_rn1():
     assert "reca_por_solicitar" in tipos  # QA-003
     assert "proyeccion_reintegro" in tipos  # QA-003
     assert "pendiente_remitir_isl" in tipos  # QA-010
-    assert len(tipos) == 18
+    assert "licencia_sin_reintegro" in tipos  # QA-010a (QA 25-11)
+    assert len(tipos) == 19
 
 
 def test_enum_estado_alerta():

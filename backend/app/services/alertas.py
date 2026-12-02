@@ -214,6 +214,9 @@ VENTANAS_DEFAULT: dict[str, dict] = {
     TipoAlerta.RECA_POR_SOLICITAR.value: {"dias": 15, "habiles": False},
     # QA-010: "dias" = días corridos desde la fecha del caso para remitirlo a ISL.
     TipoAlerta.PENDIENTE_REMITIR_ISL.value: {"dias": 7, "habiles": False},
+    # QA-010a (25-11): "dias" = días de licencia acumulados (sin solapar) del ingreso. 90 según
+    # el documento QA del 25-11 (el 23-11 se habló de 45): se cambia en la configuración.
+    TipoAlerta.LICENCIA_SIN_REINTEGRO.value: {"dias": 90, "habiles": False},
     # Sin plazo: la crea el sync al vincular el control; aquí solo se enciende o apaga.
     TipoAlerta.PROYECCION_REINTEGRO.value: {"dias": 0, "habiles": False},
 }
@@ -780,6 +783,12 @@ def ejecutar_job_alertas(
     remitir_isl, resueltas_isl = alertar_pendiente_remitir_isl(db, hoy, ventanas, actor)
     resueltas += resueltas_isl
     reca_por_solicitar += remitir_isl
+
+    from app.services.alertas_licencia_reintegro import alertar_licencia_sin_reintegro
+
+    sin_reintegro, resueltas_lsr = alertar_licencia_sin_reintegro(db, hoy, ventanas, actor)
+    resueltas += resueltas_lsr
+    reca_por_solicitar += sin_reintegro
 
     hitos: list[HitoPlazos] = []
     hitos.extend(_construir_hitos_oda(db, ventanas))

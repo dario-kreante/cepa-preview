@@ -626,3 +626,21 @@ def test_sin_notas_el_control_no_tiene_addendum(db_session):
 
     c = _leer(db_session)
     assert (c.notas_salutem, c.tiene_addendum) == ([], False)
+
+
+def test_medidas_de_mitigacion_y_verificacion_vienen_de_la_ficha(db_session):
+    """QA-010c (QA 25-11): campos de la ficha de SALUTEM, tal como vienen en QA."""
+    _paciente_e_ingreso(db_session)
+    _persona(db_session)
+    _atencion(
+        db_session, 5099, "2026-11-20",
+        antecedentes=[
+            {"agrupacion": "", "nombre": "Medidas de mitigación",
+             "registro": ["Paciente en conocimiento de medidas de mitigación"]},
+            {"agrupacion": "", "nombre": "Verificación de medidas", "registro": {"3": "Si"}},
+        ],
+    )
+    vincular(db_session, AHORA)
+    [c] = _controles(db_session)
+    assert c.medidas_mitigacion == "Paciente en conocimiento de medidas de mitigación"
+    assert c.verificacion_medidas == "Si"

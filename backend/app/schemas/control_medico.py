@@ -168,6 +168,9 @@ class ControlMedicoRead(BaseModel):
     tiempo_estimado_tratamiento: str | None = None
     proyeccion_reintegro: str | None = None
     factores_riesgo: str | None = None
+    # QA-010c: de la ficha de SALUTEM, solo lectura.
+    medidas_mitigacion: str | None = None
+    verificacion_medidas: str | None = None
     # Alta, sesiones y reintegro: solo lectura desde SALUTEM, tal como vienen.
     tipo_alta: str | None = None
     fecha_alta: str | None = None
