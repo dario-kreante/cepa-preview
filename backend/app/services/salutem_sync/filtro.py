@@ -74,10 +74,12 @@ class ClientePersonasPermitidas:
             c for c in self._cliente.listar_citas(dia, estado, por) if c.persona_id in self._permitidas
         ]
 
-    def listar_archivos(self, salutem_id: int) -> list[ArchivoSalutem]:
+    def listar_archivos(
+        self, salutem_id: int, directorio_id: int | None = None
+    ) -> list[ArchivoSalutem]:
         if salutem_id not in self._permitidas:
             return []
-        return self._cliente.listar_archivos(salutem_id)
+        return self._cliente.listar_archivos(salutem_id, directorio_id)
 
     def obtener_archivo(self, salutem_id: int, archivo_id: int) -> ContenidoArchivo | None:
         if salutem_id not in self._permitidas:

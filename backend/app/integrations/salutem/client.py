@@ -80,7 +80,9 @@ class SalutemStubClient:
     ) -> list[CitaSalutem]:
         return []
 
-    def listar_archivos(self, salutem_id: int) -> list[ArchivoSalutem]:  # noqa: ARG002
+    def listar_archivos(  # noqa: ARG002
+        self, salutem_id: int, directorio_id: int | None = None
+    ) -> list[ArchivoSalutem]:
         return []
 
     def obtener_archivo(  # noqa: ARG002
@@ -200,8 +202,13 @@ class SalutemHttpClient:
         )
         return [CitaSalutem.desde_api(x) for x in (r or [])]
 
-    def listar_archivos(self, salutem_id: int) -> list[ArchivoSalutem]:
-        r = self._get("personas-archivos", {"persona_id": str(salutem_id)})
+    def listar_archivos(
+        self, salutem_id: int, directorio_id: int | None = None
+    ) -> list[ArchivoSalutem]:
+        payload = {"persona_id": str(salutem_id)}
+        if directorio_id is not None:
+            payload["directorio_id"] = str(directorio_id)  # WA-01: solo esa carpeta
+        r = self._get("personas-archivos", payload)
         return archivos_desde_api(r or [], salutem_id)
 
     def obtener_archivo(

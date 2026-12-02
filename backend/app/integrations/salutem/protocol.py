@@ -98,8 +98,12 @@ class SalutemClientProtocol(Protocol):
         """
         ...
 
-    def listar_archivos(self, salutem_id: int) -> list[ArchivoSalutem]:
-        """Lista la biblioteca de archivos de la persona, sin contenido. Lista vacía si no hay."""
+    def listar_archivos(
+        self, salutem_id: int, directorio_id: int | None = None
+    ) -> list[ArchivoSalutem]:
+        """Lista la biblioteca de archivos de la persona, sin contenido. Lista vacía si no hay.
+
+        ``directorio_id`` deja solo los de esa carpeta (WA-01)."""
         ...
 
     def obtener_archivo(self, salutem_id: int, archivo_id: int) -> ContenidoArchivo | None:

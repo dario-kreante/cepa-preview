@@ -365,6 +365,18 @@ def test_listar_archivos_pide_la_biblioteca_de_la_persona():
     assert archivo.fecha_creacion == datetime(2026, 10, 15, 16, 29)
 
 
+def test_listar_archivos_por_directorio_wa01():
+    visto = {}
+
+    def handler(request):
+        visto["cuerpo"] = json.loads(request.content)
+        return _ok([{"id": 5, "nombre": "eval.pdf", "directorioId": 3, "directorioNombre": "Biblioteca Clínica"}])
+
+    [archivo] = _cliente(handler).listar_archivos(1180505, directorio_id=3)
+    assert visto["cuerpo"] == {"persona_id": "1180505", "directorio_id": "3"}
+    assert (archivo.directorio_id, archivo.directorio_nombre) == (3, "Biblioteca Clínica")
+
+
 def test_un_registro_ilegible_de_la_biblioteca_se_salta_sin_perder_los_demas():
     handler = lambda request: _ok([  # noqa: E731
         {"nombre": "sin id.pdf", "tipo": "documento"},
