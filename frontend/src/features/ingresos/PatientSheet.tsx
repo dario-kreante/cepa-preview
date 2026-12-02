@@ -44,6 +44,7 @@ import { EditarFichaDialog } from "./EditarFichaDialog";
 import { CierreCasoDialog } from "./CierreCasoDialog";
 import { etiquetaEstadoCaso } from "./motivosCierre";
 import { FolioCard } from "./FolioCard";
+import { NuevoFolioDialog } from "./NuevoFolioDialog";
 import { HistorialCierresCard } from "./HistorialCierresCard";
 import { AltaLicenciaDialog } from "@/features/licencias/AltaLicenciaDialog";
 import { NuevoControlDialog } from "@/features/controles/NuevoControlDialog";
@@ -420,8 +421,14 @@ export function PatientSheet({
     isError: vistaError,
   } = useVista360(pacienteId);
 
-  // Primary ingreso = first in list (the backend sorts by fecha_ingreso desc)
-  const primaryIngreso = vista?.ingresos?.[0];
+  // Ingreso actual = el primero (el backend ordena por fecha_ingreso desc). Q-018: con más de
+  // un folio se puede elegir cuál ver; toda la ficha (licencias, controles, recetas, fichas,
+  // cierres) muestra los registros de ese folio.
+  const ingresoActual = vista?.ingresos?.[0];
+  const [ingresoSelId, setIngresoSelId] = useState<number | null>(null);
+  const primaryIngreso = vista?.ingresos?.find((i) => i.id === ingresoSelId) ?? ingresoActual;
+  const viendoFolioAnterior = !!primaryIngreso && !!ingresoActual && primaryIngreso.id !== ingresoActual.id;
+  const [nuevoFolioOpen, setNuevoFolioOpen] = useState(false);
   const primaryIngresoId = primaryIngreso?.id;
   const casoAbierto = primaryIngreso?.estado === "activo" || primaryIngreso?.estado === "encuadre";
 
@@ -452,6 +459,7 @@ export function PatientSheet({
   if (aperturaPrevia.pacienteId !== pacienteId || aperturaPrevia.tabInicial !== tabInicial) {
     setAperturaPrevia({ pacienteId, tabInicial });
     setTab(tabInicial);
+    setIngresoSelId(null);
   }
 
   return (
@@ -728,6 +736,21 @@ export function PatientSheet({
                     />
                   </div>
 
+                  {viendoFolioAnterior && primaryIngreso && (
+                    <div
+                      className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-[12.5px] flex items-center justify-between gap-2"
+                      data-testid="aviso-folio-anterior"
+                    >
+                      <span>
+                        Estás viendo el folio anterior <b className="font-mono">{primaryIngreso.folio}</b>: los
+                        registros de la ficha son de ese folio.
+                      </span>
+                      <Button size="sm" variant="outline" className="h-7" onClick={() => setIngresoSelId(null)}>
+                        Ver folio actual
+                      </Button>
+                    </div>
+                  )}
+
                   {primaryIngreso?.folio && (
                     <FolioCard
                       pacienteId={vista.paciente.id}
@@ -735,6 +758,28 @@ export function PatientSheet({
                       folio={primaryIngreso.folio}
                       editable={tieneRol(rol as Rol, "Administrativo")}
                     />
+                  )}
+
+                  {canWrite && primaryIngreso?.folio && !viendoFolioAnterior && (
+                    <div className="flex justify-end -mt-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 text-[11.5px]"
+                        onClick={() => setNuevoFolioOpen(true)}
+                        data-testid="btn-nuevo-folio"
+                      >
+                        Nuevo folio (nueva DIEP)
+                      </Button>
+                      <NuevoFolioDialog
+                        pacienteId={vista.paciente.id}
+                        ingresoId={primaryIngreso.id}
+                        folioActual={primaryIngreso.folio}
+                        open={nuevoFolioOpen}
+                        onOpenChange={setNuevoFolioOpen}
+                        onCreado={() => setIngresoSelId(null)}
+                      />
+                    </div>
                   )}
 
                   {primaryIngreso && (
@@ -765,16 +810,28 @@ export function PatientSheet({
                         <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-2">
                           Ingresos ({vista.ingresos.length})
                         </div>
-                        <ul className="space-y-1">
-                          {vista.ingresos.map((ing) => (
-                            <li
-                              key={ing.id}
-                              className="text-[12px] flex justify-between"
-                            >
-                              <span>Folio {ing.folio}</span>
-                              <span className="text-muted-foreground">
-                                {etiquetaEstadoCaso(ing.estado, ing.motivo_cierre)} · {formatDate(ing.fecha_ingreso)}
-                              </span>
+                        <p className="text-[11.5px] text-muted-foreground mb-2">
+                          Elige un folio para ver sus registros (licencias, controles, recetas, fichas).
+                        </p>
+                        <ul className="space-y-1" data-testid="lista-folios">
+                          {vista.ingresos.map((ing, i) => (
+                            <li key={ing.id}>
+                              <button
+                                type="button"
+                                onClick={() => setIngresoSelId(i === 0 ? null : ing.id)}
+                                aria-pressed={primaryIngreso?.id === ing.id}
+                                className={`w-full text-[12px] flex justify-between rounded px-2 py-1 cursor-pointer ${
+                                  primaryIngreso?.id === ing.id ? "bg-primary/10 font-semibold" : "hover:bg-muted"
+                                }`}
+                              >
+                                <span>
+                                  Folio {ing.folio}
+                                  {i === 0 ? " (actual)" : ""}
+                                </span>
+                                <span className="text-muted-foreground">
+                                  {etiquetaEstadoCaso(ing.estado, ing.motivo_cierre)} · {formatDate(ing.fecha_ingreso)}
+                                </span>
+                              </button>
                             </li>
                           ))}
                         </ul>

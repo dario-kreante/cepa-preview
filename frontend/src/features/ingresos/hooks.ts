@@ -14,6 +14,8 @@ import {
   corregirFolio,
   cambiarEstadoIngreso,
   obtenerHistorialCierres,
+  crearNuevoFolio,
+  type NuevoFolioCreate,
   type IngresoCreate,
   type IngresoRead,
   type IngresoUpdate,
@@ -172,6 +174,21 @@ export function useCorregirFolio(pacienteId: number) {
       qc.invalidateQueries({ queryKey: ["pacientes", "buscar"] });
       qc.invalidateQueries({ queryKey: ["fichas-clinicas"] });
       qc.invalidateQueries({ queryKey: ["licencias", "folio"] });
+    },
+  });
+}
+
+/** Q-018: nueva DIEP del paciente (cierra el folio actual y abre uno nuevo). */
+export function useNuevoFolio(pacienteId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ ingresoId, body }: { ingresoId: number; body: NuevoFolioCreate }) =>
+      crearNuevoFolio(ingresoId, body),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["pacientes", pacienteId, "vista360"] });
+      qc.invalidateQueries({ queryKey: ["pacientes", "buscar"] });
+      qc.invalidateQueries({ queryKey: ["ingresos"] });
+      qc.invalidateQueries({ queryKey: ["dashboard"] });
     },
   });
 }

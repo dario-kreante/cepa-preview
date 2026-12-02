@@ -235,3 +235,51 @@ def corregir_folio(db, ingreso_id: int, folio_nuevo: str, actor: str) -> Ingreso
     db.flush()
     db.refresh(ingreso)
     return ingreso
+
+
+def nuevo_folio(db, ingreso_id: int, data, actor: str, rol: str | None) -> Ingreso:
+    """Q-018: cierra el ingreso (motivo «Nueva DIEP») y abre otro del mismo paciente con folio
+    nuevo. Nada se mueve: licencias, controles, recetas, EPT y fichas siguen en su folio."""
+    from app.domain.enums import EstadoCaso, MotivoCierre
+    from app.services.cierre import _cerrar  # también resuelve las alertas del ingreso
+
+    actual = db.get(Ingreso, ingreso_id)
+    if actual is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Ingreso no encontrado.")
+    folio = (data.folio or "").strip() or None
+    if folio is not None:
+        if folio_existe(db, folio):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"El folio {folio} ya existe: el nuevo folio debe ser distinto.",
+            )
+        folio_manual = True
+    else:
+        folio, folio_manual = siguiente_folio(db), False
+    if actual.estado in (EstadoCaso.ACTIVO.value, EstadoCaso.ENCUADRE.value):
+        _cerrar(db, actual, MotivoCierre.NUEVA_DIEP, actor, rol)
+    nuevo = Ingreso(
+        paciente_id=actual.paciente_id,
+        folio=folio,
+        folio_manual=folio_manual,
+        fecha_ingreso=data.fecha_ingreso,
+        fecha_diep_diat=data.fecha_diep_diat,
+        numero_siniestro=data.numero_siniestro,
+        tipo_derivacion=data.tipo_derivacion.value,
+        tipo_ingreso=actual.tipo_ingreso,
+        modelo_tratamiento=actual.modelo_tratamiento,
+        programa=actual.programa,
+        tipo_convenio=actual.tipo_convenio,
+        razon_social=actual.razon_social,
+        especialidad=actual.especialidad,
+        tipo_atencion=actual.tipo_atencion,
+        profesional_id=actual.profesional_id,
+    )
+    db.add(nuevo)
+    db.flush()
+    record_audit(
+        db, actor=actor, rol=rol, action="CREATE", entity="ingreso", entity_id=str(nuevo.id),
+        valor_anterior=f"folio_anterior={actual.folio}|ingreso_anterior={actual.id}",
+        valor_nuevo=f"folio={nuevo.folio}|motivo=nueva_diep",
+    )
+    return nuevo

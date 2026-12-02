@@ -320,6 +320,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ingresos/{ingreso_id}/nuevo-folio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Crear Nuevo Folio
+         * @description Q-018: nueva DIEP → cierra este folio («Nueva DIEP») y abre otro ingreso del mismo
+         *     paciente. Los registros del folio anterior no se mueven ni se pierden.
+         */
+        post: operations["crear_nuevo_folio_api_v1_ingresos__ingreso_id__nuevo_folio_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ingresos/{ingreso_id}/seguimiento": {
         parameters: {
             query?: never;
@@ -5462,7 +5483,7 @@ export interface components {
          * @description Motivo con que se cierra un caso (QA-011). Lista propia, separada de ``TipoAlta``.
          * @enum {string}
          */
-        MotivoCierre: "reca_ec" | "alta_medica" | "alta_administrativa" | "abandono" | "desiste_proceso" | "cambio_prestador";
+        MotivoCierre: "reca_ec" | "alta_medica" | "alta_administrativa" | "abandono" | "desiste_proceso" | "cambio_prestador" | "nueva_diep";
         /**
          * NotaSalutemControl
          * @description Una nota que el equipo agregó a la atención en SALUTEM (p. ej. un addendum).
@@ -5479,6 +5500,31 @@ export interface components {
              * @default false
              */
             es_addendum: boolean;
+        };
+        /**
+         * NuevoFolioCreate
+         * @description Q-018 (QA 25-11): nueva DIEP del mismo paciente → ingreso nuevo con otro folio.
+         *
+         *     El ingreso actual se cierra («Nueva DIEP») con todos sus registros; el nuevo copia los
+         *     datos del caso (programa, tipo de ingreso, modelo, convenio, razón social).
+         */
+        NuevoFolioCreate: {
+            /**
+             * Folio
+             * @description Vacío = folio automático
+             */
+            folio?: string | null;
+            /**
+             * Fecha Ingreso
+             * Format: date
+             */
+            fecha_ingreso: string;
+            /** @default DIEP */
+            tipo_derivacion: components["schemas"]["TipoDerivacion"];
+            /** Fecha Diep Diat */
+            fecha_diep_diat?: string | null;
+            /** Numero Siniestro */
+            numero_siniestro?: string | null;
         };
         /** ODAEstadoItem */
         ODAEstadoItem: {
@@ -7970,6 +8016,41 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IngresoRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    crear_nuevo_folio_api_v1_ingresos__ingreso_id__nuevo_folio_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ingreso_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NuevoFolioCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };

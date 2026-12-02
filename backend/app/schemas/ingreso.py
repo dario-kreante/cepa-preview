@@ -235,3 +235,17 @@ class FolioUpdate(BaseModel):
         if not v:
             raise ValueError("El folio no puede quedar vacío.")
         return v
+
+
+class NuevoFolioCreate(BaseModel):
+    """Q-018 (QA 25-11): nueva DIEP del mismo paciente → ingreso nuevo con otro folio.
+
+    El ingreso actual se cierra («Nueva DIEP») con todos sus registros; el nuevo copia los
+    datos del caso (programa, tipo de ingreso, modelo, convenio, razón social).
+    """
+
+    folio: str | None = Field(None, max_length=30, description="Vacío = folio automático")
+    fecha_ingreso: date
+    tipo_derivacion: TipoDerivacion = TipoDerivacion.DIEP
+    fecha_diep_diat: date | None = None
+    numero_siniestro: str | None = Field(None, max_length=40)

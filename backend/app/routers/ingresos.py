@@ -14,12 +14,13 @@ from app.schemas.ingreso import (
     IngresoCreate,
     IngresoRead,
     IngresoUpdate,
+    NuevoFolioCreate,
 )
 from app.schemas.plan_tratamiento import PlanTratamientoRead, PlanTratamientoUpsert
 from app.schemas.seguimiento import SeguimientoRead, SeguimientoUpdate, ValidacionPlazo
 from app.services.cierre import cerrar_ingreso
 from app.services.consentimiento import iniciar_tratamiento, upsert_consentimiento
-from app.services.ingreso import actualizar_ingreso, corregir_folio, crear_ingreso
+from app.services.ingreso import actualizar_ingreso, corregir_folio, crear_ingreso, nuevo_folio
 from app.services.seguimiento import upsert_seguimiento, validar_plazo
 
 router = APIRouter(prefix="/api/v1/ingresos", tags=["ingresos"])
@@ -93,6 +94,26 @@ def cambiar_folio(
     db.commit()
     db.refresh(ingreso)
     return ingreso
+
+
+@router.post(
+    "/{ingreso_id}/nuevo-folio",
+    response_model=IngresoRead,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(_writer)],
+)
+def crear_nuevo_folio(
+    ingreso_id: int,
+    payload: NuevoFolioCreate,
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
+) -> IngresoRead:
+    """Q-018: nueva DIEP → cierra este folio («Nueva DIEP») y abre otro ingreso del mismo
+    paciente. Los registros del folio anterior no se mueven ni se pierden."""
+    nuevo = nuevo_folio(db, ingreso_id, payload, actor=current_user.username, rol=current_user.role)
+    db.commit()
+    db.refresh(nuevo)
+    return nuevo
 
 
 @router.put(
