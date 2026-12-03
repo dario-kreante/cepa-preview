@@ -5,6 +5,7 @@ los códigos de región y comuna de los reportes. Los nombres de región son los
 lista cerrada de SIGE (`frontend/src/lib/regiones.ts`).
 """
 
+import re
 import unicodedata
 
 # código de región CUT -> nombre de región en SIGE
@@ -405,11 +406,26 @@ def region_de_comuna(nombre: str | None) -> str | None:
     return REGIONES[comuna[2]] if comuna else None
 
 
+_PREFIJO_REGION = re.compile(r"^region( de la| del| de)? ")
+
+
 def codigo_region(nombre: str | None) -> str | None:
-    """Código CUT de una región de la lista de SIGE («Maule» -> «07»), o None."""
+    """Código CUT de una región («Maule» -> «07»), o None.
+
+    Acepta también los nombres largos que traen SALUTEM o la carga histórica («Región del
+    Maule», «Región Metropolitana de Santiago», «Región del Libertador General Bernardo
+    O'Higgins»): Q-022, en QA conviven «Maule» y «Región del Maule» para la misma región.
+    """
     if not nombre or not nombre.strip():
         return None
-    return _REGION_POR_NOMBRE.get(clave_texto(nombre))
+    clave = clave_texto(nombre)
+    if clave in _REGION_POR_NOMBRE:
+        return _REGION_POR_NOMBRE[clave]
+    sin_prefijo = _PREFIJO_REGION.sub("", clave)
+    if sin_prefijo in _REGION_POR_NOMBRE:
+        return _REGION_POR_NOMBRE[sin_prefijo]
+    candidatos = {cod for n, cod in _REGION_POR_NOMBRE.items() if re.search(rf"(^| ){re.escape(n)}( |$)", clave)}
+    return candidatos.pop() if len(candidatos) == 1 else None
 
 
 def region_coherente(region: str | None, comuna: str | None) -> str | None:

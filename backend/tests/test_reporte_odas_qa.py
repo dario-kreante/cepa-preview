@@ -535,6 +535,33 @@ def test_sin_oda_respeta_filtros_de_programa_region_y_comuna(as_coordinacion, db
     assert "PIPT Linares" in n and "Regular Talca" not in n
 
 
+def test_q022_region_escrita_distinto_es_la_misma(as_coordinacion, db_session):
+    """En QA conviven «Maule» y «Región del Maule»: el filtro trae a los dos."""
+    a = _caso(db_session, nombre="Region corta")
+    b = _caso(db_session, nombre="Region larga")
+    c = _caso(db_session, nombre="Region otra")
+    db_session.get(Paciente, b.paciente_id).region = "Región del Maule"
+    db_session.get(Paciente, c.paciente_id).region = "Región de Ñuble"
+    for ing in (a, b, c):
+        _cita(db_session, ing, _d(-3))
+    db_session.commit()
+    n = {i["paciente_nombre"] for i in _sin_oda(as_coordinacion, region="Maule")}
+    assert {"Region corta", "Region larga"} <= n and "Region otra" not in n
+    n = {i["paciente_nombre"] for i in _sin_oda(as_coordinacion, region="Ñuble")}
+    assert "Region otra" in n and "Region corta" not in n
+
+
+def test_codigo_region_nombres_largos():
+    from app.domain.comunas import codigo_region
+
+    assert codigo_region("Región del Maule") == codigo_region("Maule") == "07"
+    assert codigo_region("Región Metropolitana de Santiago") == "13"
+    assert codigo_region("Región del Libertador General Bernardo O'Higgins") == "06"
+    assert codigo_region("Región de La Araucanía") == "09"
+    assert codigo_region("Región de Los Ríos") == "14"
+    assert codigo_region("Otra") is None
+
+
 def test_excel_incluye_atendidos_sin_oda(as_coordinacion, db_session):
     ing = _caso(db_session, nombre="Excel sin orden")
     _cita(db_session, ing, date(2026, 11, 2))
