@@ -606,13 +606,19 @@ def crear_plazo_ept(db: Session, data: PlazoEptCreate, caso: CasoEpt) -> PlazoEp
     return plazo
 
 
+_FECHAS_ANULABLES = {"fecha_entrega_isl", "fecha_envio"}
+
+
 def actualizar_plazo_ept(
     db: Session, plazo: PlazoEpt, data: PlazoEptUpdate, caso: CasoEpt
 ) -> PlazoEpt:
-    # Construir estado final para validaciones
+    # Las fechas de cumplimiento (entrega ISL y envío) se pueden volver a dejar vacías con un
+    # null explícito: el diálogo manda null al borrar el campo (QA 03-12). Los plazos, no: un
+    # null en ellos se ignora, como antes.
+    enviados = data.model_fields_set
     fecha_entrega_final = (
         data.fecha_entrega_isl
-        if data.fecha_entrega_isl is not None
+        if "fecha_entrega_isl" in enviados
         else plazo.fecha_entrega_isl
     )
     plazo_informe_final = (
@@ -638,6 +644,8 @@ def actualizar_plazo_ept(
 
     for campo, valor in data.model_dump(exclude_none=True).items():
         setattr(plazo, campo, valor)
+    for campo in _FECHAS_ANULABLES & enviados:
+        setattr(plazo, campo, getattr(data, campo))
     if not caso.aplica_portal_efectivo:  # Q-023g
         plazo.plazo_portal_isl = None
 
