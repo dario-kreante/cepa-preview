@@ -176,3 +176,22 @@ def test_plazos_rechazados_si_no_corresponde(as_admin, ingreso_fixture):
         json={"caso_ept_id": caso_id, "plazo_informe_ept": "2026-12-31"},
     )
     assert r.status_code == 400
+
+
+def test_fechas_de_envio_y_entrega_se_pueden_vaciar(as_admin, ingreso_fixture):
+    """QA 03-12: el diálogo manda null al borrar la fecha; antes se ignoraba y la fecha quedaba."""
+    caso_id = _crear_caso(as_admin, ingreso_fixture.id)
+    as_admin.post(
+        f"/api/v1/casos-ept/{caso_id}/plazos",
+        json={"caso_ept_id": caso_id, "plazo_informe_ept": "2026-12-31", "fecha_entrega_isl": "2026-12-20"},
+    )
+    url = f"/api/v1/casos-ept/{caso_id}/plazos"
+    assert as_admin.patch(url, json={"fecha_envio": "2026-12-10"}).json()["fecha_envio"] == "2026-12-10"
+    r = as_admin.patch(url, json={"plazo_informe_ept": None, "fecha_envio": None, "fecha_entrega_isl": None})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["fecha_envio"] is None and body["fecha_entrega_isl"] is None
+    assert body["plazo_informe_ept"] == "2026-12-31"  # un plazo en null se sigue ignorando
+    # Sin mandar las fechas, no se tocan.
+    as_admin.patch(url, json={"fecha_envio": "2026-12-11"})
+    assert as_admin.patch(url, json={"plazo_informe_ept": "2026-12-30"}).json()["fecha_envio"] == "2026-12-11"
