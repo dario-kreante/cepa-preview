@@ -32,7 +32,7 @@ from app.domain.enums import (
 )
 from app.domain.enums_ept import EstadoCumplimiento, EstadoEpt, FactorRiesgo
 from app.domain.enums_licencia import EstadoEnvioISL, OrigenLicencia, TipoLicencia
-from app.domain.reintegro_enums import EstadoReintegro, TipoReca
+from app.domain.reintegro_enums import EstadoReintegro, TipoReca, TipoResolucionReca
 from app.models.alerta_licencia import AlertaLicencia  # noqa: F401 (via servicio)
 from app.models.audit_log import AuditLog  # noqa: F401
 from app.models.cita import Cita
@@ -722,7 +722,7 @@ def crear_caso_reintegro(db, ingreso: Ingreso, paciente: Paciente):
         db.add(Reca(
             caso_reintegro_id=caso.id,
             fecha_reca=fecha_reca,
-            tipo_reca=random.choice(list(TipoReca)).value,
+            tipo_reca=random.choice(list(TipoResolucionReca)).value,
             numero_reca=f"RECA-2026-{_reca_counter[0]:05d}",
             riesgos_calificados="Exposición a factores de riesgo psicosocial en el puesto de trabajo.",
             razon_social=ingreso.razon_social or random.choice(RAZONES_SOCIALES),

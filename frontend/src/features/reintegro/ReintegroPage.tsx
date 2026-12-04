@@ -48,7 +48,7 @@ import {
   TIPO_DERIVACION_VALUES,
   type CasoReintegroForm,
 } from "./casoReintegroSchema";
-import type { RecaForm } from "./recaSchema";
+import { resolucionRecaOVacio, type RecaForm } from "./recaSchema";
 import type { CasoReintegroRead, EstadoReintegro, PendienteRegistro } from "./api";
 
 function idDeParam(valor: string | null): number | null {
@@ -95,7 +95,8 @@ function RecaPanel({ caso, canWrite }: { caso: CasoReintegroRead; canWrite: bool
   const initialValues: RecaForm | undefined = reca
     ? {
         fecha_reca: reca.fecha_reca,
-        tipo_reca: reca.tipo_reca,
+        // Un valor anterior a la lista de la resolución (EP, NPE…) obliga a elegir una opción.
+        tipo_reca: resolucionRecaOVacio(reca.tipo_reca) as RecaForm["tipo_reca"],
         numero_reca: reca.numero_reca,
         razon_social: reca.razon_social,
         riesgos_calificados: reca.riesgos_calificados ?? "",
@@ -175,7 +176,7 @@ function RecaPanel({ caso, canWrite }: { caso: CasoReintegroRead; canWrite: bool
       ) : reca ? (
         <div className="grid grid-cols-2 gap-x-6 gap-y-3">
           <Field label="N° RECA" value={reca.numero_reca} />
-          <Field label="Tipo" value={reca.tipo_reca} />
+          <Field label="Tipo" value={reca.tipo_reca_texto ?? reca.tipo_reca} />
           <Field label="Fecha RECA" value={fmtDate(reca.fecha_reca)} />
           <Field label="Razón social" value={reca.razon_social} />
           <Field

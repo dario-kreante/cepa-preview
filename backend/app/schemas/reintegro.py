@@ -8,15 +8,16 @@ Convenciones:
 
 from datetime import date
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator
 
 from app.domain.enums import TipoDerivacion
 from app.domain.reintegro_enums import (
     EstadoReintegro,
     EstadoSolicitudReca,
     TipoAlta,
-    TipoReca,
+    TipoResolucionReca,
     TipoTrabajador,
+    texto_reca,
 )
 from app.util.rut import RutInvalidoError, normalizar_rut
 
@@ -209,7 +210,7 @@ class RecaCreate(BaseModel):
     """Registro de RECA. Validaciones de coherencia temporal en el servicio."""
 
     fecha_reca: date
-    tipo_reca: TipoReca
+    tipo_reca: TipoResolucionReca
     numero_reca: str
     razon_social: str
     riesgos_calificados: str | None = None
@@ -225,7 +226,7 @@ class RecaUpdate(BaseModel):
     """Actualización parcial de la RECA."""
 
     fecha_reca: date | None = None
-    tipo_reca: TipoReca | None = None
+    tipo_reca: TipoResolucionReca | None = None
     numero_reca: str | None = None
     razon_social: str | None = None
     riesgos_calificados: str | None = None
@@ -243,7 +244,8 @@ class RecaRead(BaseModel):
     id: int
     caso_reintegro_id: int
     fecha_reca: date
-    tipo_reca: TipoReca
+    # QA-004: número 1–14 de «Datos de la Resolución» (o un valor anterior a la 1650).
+    tipo_reca: str
     numero_reca: str
     riesgos_calificados: str | None
     razon_social: str
@@ -253,6 +255,12 @@ class RecaRead(BaseModel):
     verifica_medidas: bool
     detalle_verificacion: str | None
     fecha_verificacion: date | None
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def tipo_reca_texto(self) -> str | None:
+        """QA-004: «3 Enfermedad Profesional» (o el valor anterior a la 1650)."""
+        return texto_reca(self.tipo_reca)
 
 
 # ── CEPA-042: Cierre / reintegro ──────────────────────────────────────────

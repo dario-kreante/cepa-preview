@@ -17,8 +17,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   recaSchema,
-  TIPO_RECA_LABELS,
-  TIPO_RECA_VALUES,
+  RESOLUCION_RECA_TEXTO,
+  RESOLUCION_RECA_VALUES,
   type RecaForm,
 } from "./recaSchema";
 import { useActualizarReca, useCrearReca } from "./hooks";
@@ -34,7 +34,7 @@ interface Props {
 
 const DEFAULT_VALUES: RecaForm = {
   fecha_reca: "",
-  tipo_reca: "AT",
+  tipo_reca: "" as RecaForm["tipo_reca"],
   numero_reca: "",
   razon_social: "",
   riesgos_calificados: "",
@@ -131,12 +131,16 @@ export function NuevaRecaDialog({
             <div>
               <Label htmlFor="tipo_reca">Tipo RECA</Label>
               <select id="tipo_reca" className={selectCls} {...register("tipo_reca")}>
-                {TIPO_RECA_VALUES.map((v) => (
+                <option value="">Selecciona…</option>
+                {RESOLUCION_RECA_VALUES.map((v) => (
                   <option key={v} value={v}>
-                    {TIPO_RECA_LABELS[v]}
+                    {v} {RESOLUCION_RECA_TEXTO[v]}
                   </option>
                 ))}
               </select>
+              {errors.tipo_reca && (
+                <p className="text-[11.5px] text-destructive mt-1">{errors.tipo_reca.message}</p>
+              )}
             </div>
           </div>
 

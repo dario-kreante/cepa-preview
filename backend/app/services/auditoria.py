@@ -25,7 +25,7 @@ from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.domain.comunas import clave_texto as _clave
-from app.domain.reintegro_enums import EstadoReintegro
+from app.domain.reintegro_enums import EstadoReintegro, texto_reca
 from app.models.ingreso import Ingreso
 from app.models.paciente import Paciente
 from app.models.reintegro import CasoReintegro, Reca
@@ -167,13 +167,6 @@ from app.services.adherencia import calcular_pct_adherencia  # noqa: E402
 
 NO_APLICA = "No aplica"
 TIPOS_ALTA = {"medica": "Médica", "psicologica": "Psicológica", "terapeutica": "Terapéutica"}
-_RECA_ETIQUETA = {
-    "EP": "Enfermedad profesional (EP)", "EC": "Enfermedad común (EC)",
-    "AT": "Accidente del trabajo (AT)", "AC": "Accidente común (AC)", "NPE": "NPE",
-    "no_aplica": NO_APLICA,
-}
-
-
 def _categoria_profesional(especialidad: str | None) -> str | None:
     """QA-004: médico, psiquiatra o psicólogo según la especialidad de la atención."""
     clave = _clave(especialidad or "")
@@ -323,7 +316,7 @@ def generar_reporte(db: Session, filtros: FiltrosReporte) -> ReporteAuditoriaRea
             )
             if reca is not None:
                 fecha_calificacion_reca = reca.fecha_reca
-                reca_texto = _RECA_ETIQUETA.get(reca.tipo_reca, reca.tipo_reca)
+                reca_texto = texto_reca(reca.tipo_reca)
         x = extra.get(ingreso.id, {})
         medico = x.get("medico") or (seg.eval_medica_medico if seg else None)
         psicologo = x.get("psicologo") or (seg.eval_psico_psicologo if seg else None)

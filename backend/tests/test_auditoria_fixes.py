@@ -101,7 +101,7 @@ def ingreso_con_reca(db_session: Session, paciente: Paciente) -> tuple[Ingreso, 
     reca = Reca(
         caso_reintegro_id=rei.id,
         fecha_reca=datetime.date(2026, 4, 10),
-        tipo_reca="AT",
+        tipo_reca="1",
         numero_reca="RECA-2026-001",
         razon_social="Empresa SA",
     )
@@ -661,7 +661,7 @@ def test_qa004_columnas_nuevas_en_reporte_y_descarga(
     assert fila["profesional_psiquiatra"] == "No aplica"  # la anulada no cuenta
     assert fila["profesional_psicologo"] == "Ps. Rojas"
     assert fila["fecha_envio_caso"] == "2026-03-20"
-    assert fila["reca"] == "Accidente del trabajo (AT)"
+    assert fila["reca"] == "1 Accidente del Trabajo"
     assert round(fila["adherencia"], 2) == 75.0  # 3 realizadas de 4 con resultado
     assert fila["tipo_alta"] == "Terapéutica"
 

@@ -187,7 +187,7 @@ def test_registrar_la_reca_resuelve_la_alerta(db_session, as_admin):
 
     r = as_admin.post(
         f"/api/v1/reintegros/{caso.id}/reca",
-        json={"fecha_reca": "2026-11-06", "tipo_reca": "AT", "numero_reca": "A-1",
+        json={"fecha_reca": "2026-11-06", "tipo_reca": "1", "numero_reca": "A-1",
               "razon_social": "Empresa SA", "solicita_medidas": False},
     )
 

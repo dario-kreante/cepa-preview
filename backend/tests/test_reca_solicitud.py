@@ -43,7 +43,7 @@ def _reca(client, caso_id: int):
     return client.post(
         f"/api/v1/reintegros/{caso_id}/reca",
         json={
-            "fecha_reca": "2026-04-05", "tipo_reca": "AT", "numero_reca": "2026-AT-001",
+            "fecha_reca": "2026-04-05", "tipo_reca": "1", "numero_reca": "2026-AT-001",
             "razon_social": "Empresa SA", "solicita_medidas": False,
         },
     )
