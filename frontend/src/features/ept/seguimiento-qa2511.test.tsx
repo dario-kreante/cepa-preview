@@ -159,4 +159,21 @@ describe("Seguimiento EPT — QA 25-11", () => {
     expect(body).not.toHaveProperty("fechas_entrevista");
     expect(body).toMatchObject({ informe_realizado: false });
   });
+
+  it("QA-014: avisa qué falta para que el informe salga en el Ambulatorio", async () => {
+    server.use(
+      http.get(`${BASE}/api/v1/casos-ept`, () => HttpResponse.json([])),
+      http.get(`${BASE}/api/v1/casos-ept/:id`, () =>
+        HttpResponse.json({ ...CASO, informe_realizado: true, fechas_entrevista: [] }),
+      ),
+      http.get(`${BASE}/api/v1/casos-ept/:id/contactos`, () => HttpResponse.json([])),
+      http.get(`${BASE}/api/v1/casos-ept/:id/proceso`, () => new HttpResponse(null, { status: 404 })),
+      http.get(`${BASE}/api/v1/casos-ept/:id/plazos`, () => new HttpResponse(null, { status: 404 })),
+    );
+    renderPage("/ept?caso=55");
+    const aviso = await screen.findByTestId("aviso-informe-ambulatorio");
+    expect(aviso).toHaveTextContent("fecha de envío");
+    expect(aviso).toHaveTextContent("fechas de entrevista");
+    expect(aviso).not.toHaveTextContent("epetista");
+  });
 });

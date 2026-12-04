@@ -10,14 +10,14 @@
  * Se guarda con PATCH del caso. Solo Administrativo edita (RBAC de EPT).
  */
 import { useState } from "react";
-import { CalendarPlus, ClipboardList, X } from "lucide-react";
+import { AlertTriangle, CalendarPlus, ClipboardList, X } from "lucide-react";
 import { toast } from "sonner";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { fmtDate } from "@/lib/utils";
-import { useActualizarCaso } from "./hooks";
+import { useActualizarCaso, usePlazos } from "./hooks";
 import type { CasoEptRead } from "./api";
 
 type SiNo = "" | "si" | "no";
@@ -167,6 +167,26 @@ function Formulario({ caso, onListo }: { caso: CasoEptRead; onListo: () => void 
   );
 }
 
+/**
+ * QA-014 (Pilar 04-12): el informe sale en el Ambulatorio solo con fecha de envío, fechas de
+ * entrevista (el N° es su cantidad) y epetista. Avisa qué falta cuando el informe está en Sí.
+ */
+function AvisoInforme({ caso }: { caso: CasoEptRead }) {
+  const plazos = usePlazos(caso.id, caso.informe_realizado === true);
+  if (caso.informe_realizado !== true || plazos.isLoading) return null;
+  const falta: string[] = [];
+  if (!plazos.data?.fecha_envio) falta.push("fecha de envío (en Plazos)");
+  if (!(caso.fechas_entrevista ?? []).length) falta.push("fechas de entrevista");
+  if (!caso.eista?.trim()) falta.push("epetista");
+  if (!falta.length) return null;
+  return (
+    <p className="col-span-full flex items-start gap-1.5 rounded-md bg-amber-50 px-3 py-2 text-[12px] text-amber-800" data-testid="aviso-informe-ambulatorio">
+      <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+      El informe no saldrá en el reporte Ambulatorio hasta registrar: {falta.join(", ")}.
+    </p>
+  );
+}
+
 export function SeguimientoEptPanel({ caso, canWrite }: { caso: CasoEptRead; canWrite: boolean }) {
   const [editando, setEditando] = useState(false);
   const fechas = caso.fechas_entrevista ?? [];
@@ -197,6 +217,7 @@ export function SeguimientoEptPanel({ caso, canWrite }: { caso: CasoEptRead; can
           <Dato label="Portal peritaje">
             {caso.portal_peritaje_habilitado ? textoSiNo(caso.portal_peritaje) : "No aplica"}
           </Dato>
+          <AvisoInforme caso={caso} />
           {caso.obstaculizaciones && (
             <div className="col-span-full">
               <Dato label="Obstaculizaciones">
