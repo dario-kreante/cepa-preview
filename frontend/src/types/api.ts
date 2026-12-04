@@ -3258,6 +3258,12 @@ export interface components {
              * @default false
              */
             revisar: boolean;
+            /** Epetista */
+            epetista?: string | null;
+            /** Num Entrevistas */
+            num_entrevistas?: number | null;
+            /** Fechas Entrevista */
+            fechas_entrevista?: string | null;
         };
         /** ArchivoBibliotecaRead */
         ArchivoBibliotecaRead: {
@@ -6549,7 +6555,7 @@ export interface components {
              * Format: date
              */
             fecha_reca: string;
-            tipo_reca: components["schemas"]["TipoReca"];
+            tipo_reca: components["schemas"]["TipoResolucionReca"];
             /** Numero Reca */
             numero_reca: string;
             /** Razon Social */
@@ -6586,7 +6592,8 @@ export interface components {
              * Format: date
              */
             fecha_reca: string;
-            tipo_reca: components["schemas"]["TipoReca"];
+            /** Tipo Reca */
+            tipo_reca: string;
             /** Numero Reca */
             numero_reca: string;
             /** Riesgos Calificados */
@@ -6605,6 +6612,11 @@ export interface components {
             detalle_verificacion: string | null;
             /** Fecha Verificacion */
             fecha_verificacion: string | null;
+            /**
+             * Tipo Reca Texto
+             * @description QA-004: «3 Enfermedad Profesional» (o el valor anterior a la 1650).
+             */
+            readonly tipo_reca_texto: string | null;
         };
         /**
          * RecaUpdate
@@ -6613,7 +6625,7 @@ export interface components {
         RecaUpdate: {
             /** Fecha Reca */
             fecha_reca?: string | null;
-            tipo_reca?: components["schemas"]["TipoReca"] | null;
+            tipo_reca?: components["schemas"]["TipoResolucionReca"] | null;
             /** Numero Reca */
             numero_reca?: string | null;
             /** Razon Social */
@@ -7316,6 +7328,16 @@ export interface components {
          * @enum {string}
          */
         TipoReca: "EP" | "EC" | "AT" | "AC" | "NPE" | "no_aplica";
+        /**
+         * TipoResolucionReca
+         * @description QA-004 (Pilar, 04-12-2026): tipo de RECA de Reintegro según «D. Datos de la Resolución».
+         *
+         *     Se guarda el número (1–14). Reemplaza a ``TipoReca`` solo en Reintegro; el control médico
+         *     sigue con ``TipoReca`` (``EstadoReca``). La migración 1650 pasa EP→3, EC→7, AT→1 y AC→6; NPE
+         *     y «no_aplica» no tienen equivalente y se conservan como valores anteriores.
+         * @enum {string}
+         */
+        TipoResolucionReca: "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "10" | "11" | "12" | "13" | "14";
         /**
          * TipoTrabajador
          * @description Relación laboral del trabajador del caso de reintegro (QA-008).
@@ -11799,7 +11821,7 @@ export interface operations {
                 fecha_hasta: string;
                 /** @description Solo los fármacos de este paciente */
                 paciente_id?: number | null;
-                /** @description COR-07: incluir los fármacos de esquema */
+                /** @description COR-07: incluir los fármacos de esquema (Pilar 04-12: por defecto no cuentan) */
                 incluir_esquema?: boolean;
             };
             header?: never;

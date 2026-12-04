@@ -1,5 +1,5 @@
 -- SIGE-CEPA — estructura del esquema
--- Esquema: UTCEPA01 · versión de la base: 1640 · generado el 02-12-2026
+-- Esquema: UTCEPA01 · versión de la base: 1650 · generado el 04-12-2026
 -- Generado con ops/produccion/generar_sql.py a partir de las migraciones de Alembic.
 -- No editar a mano: si cambia una migración, se vuelve a generar.
 

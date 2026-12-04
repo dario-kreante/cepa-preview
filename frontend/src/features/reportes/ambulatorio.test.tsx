@@ -39,6 +39,10 @@ const ITEM = {
   monto_total: null,
   folio: "F-001",
   programa: "Programa Regular",
+  // QA-014 (Pilar 04-12): datos EPT en el reporte.
+  epetista: "Ana Epetista",
+  num_entrevistas: 2,
+  fechas_entrevista: "04-03-2031, 11-03-2031",
 };
 
 function renderPage(token: string = AUDITOR_TOKEN) {
@@ -90,7 +94,8 @@ describe("ReportesPage — pestaña Ambulatorio", () => {
     fireEvent.click(screen.getByTestId("btn-generar-reporte"));
 
     expect(await screen.findByText("Paciente Ficticio")).toBeTruthy();
-    for (const texto of ["Talca", "07", "07101", "5550001", "Consulta psicológica tratamiento", "09:30", "F-001"]) {
+    for (const texto of ["Talca", "07", "07101", "5550001", "Consulta psicológica tratamiento", "09:30", "F-001",
+                         "Ana Epetista", "04-03-2031, 11-03-2031"]) {
       expect(screen.getByText(texto)).toBeTruthy();
     }
     expect(screen.getByTestId("total-ambulatorio").textContent).toBe("1 atención");

@@ -219,7 +219,7 @@ def test_excel_con_el_formato_de_la_plataforma_isl(as_coordinacion, db_session):
     ws = load_workbook(io.BytesIO(r.content)).active
     encabezados = [c.value for c in ws[1]]
     assert encabezados[:4] == ["Región", "Código región", "Comuna", "Código comuna"]
-    assert encabezados[-2:] == ["Programa", "Observación"]
+    assert encabezados[-5:] == ["Programa", "Observación", "Epetista", "N° entrevistas", "Fechas de entrevista"]
     fila = next(
         [c.value for c in f] for f in ws.iter_rows(min_row=2) if f[8].value == "Amb Excel"
     )
@@ -267,6 +267,10 @@ def test_entrevistas_informe_y_portal_ept_aunque_no_haya_atenciones(as_coordinac
     ]
     assert {f["folio"] for f in filas} == {ing.folio}
     assert filas[0]["codigo_region"] == "08"
+    # QA-014 (Pilar 04-12): epetista, N° de entrevistas y sus fechas en las filas EPT.
+    assert {(f["epetista"], f["num_entrevistas"], f["fechas_entrevista"]) for f in filas} == {
+        ("Ana", 3, "25-02-2031, 04-03-2031, 11-03-2031")
+    }
 
 
 def test_informe_no_realizado_no_sale(as_coordinacion, db_session):
@@ -391,3 +395,40 @@ def test_lista_blanca_marca_revisar_y_se_cuenta_aparte(as_coordinacion, db_sessi
     filas = [i for i in r.json()["items"] if i["nombre"] == "Amb Revisar"]
     assert [(f["fecha"], f["revisar"]) for f in filas] == [("2031-03-10", False), ("2031-03-11", True)]
     assert r.json()["total_revisar"] >= 1
+
+
+def test_qa014_informe_exige_fechas_de_entrevista_y_envio(as_coordinacion, db_session):
+    """Pilar 04-12: el informe sale con fecha de envío, N° y fechas de entrevista y epetista."""
+    from app.models.ept import CasoEpt, EntrevistaEpt, PlazoEpt
+
+    for nombre, con_fechas in (("Inf sin fechas", False), ("Inf completo", True)):
+        ing = _caso(db_session, nombre=nombre)
+        caso = CasoEpt(
+            ingreso_id=ing.id, mes="2031-03", fecha_ingreso_ept=date(2031, 2, 20),
+            nombre_trabajador=nombre, rut_trabajador="20000000-5", region_trabajador="Maule",
+            eista="Ana", factor_riesgo="sobrecarga", informe_realizado=True,
+        )
+        db_session.add(caso)
+        db_session.flush()
+        if con_fechas:
+            db_session.add(EntrevistaEpt(caso_ept_id=caso.id, fecha=date(2031, 2, 26)))
+        db_session.add(PlazoEpt(caso_ept_id=caso.id, fecha_envio=date(2031, 3, 15)))
+    db_session.commit()
+
+    def informes(nombre):
+        return [f for f in _filas(as_coordinacion, nombre) if f["glosa_prestacion"] == "INFORME DE EPT"]
+
+    assert informes("Inf sin fechas") == []
+    [f] = informes("Inf completo")
+    assert (f["epetista"], f["num_entrevistas"], f["fechas_entrevista"]) == ("Ana", 1, "26-02-2031")
+
+
+def test_qa014_faltantes_del_informe():
+    from types import SimpleNamespace
+
+    from app.services.reporte_ambulatorio import faltantes_informe
+
+    completo = SimpleNamespace(fechas_entrevista=[date(2031, 2, 26)], eista="Ana")
+    assert faltantes_informe(completo, date(2031, 3, 15)) == []
+    vacio = SimpleNamespace(fechas_entrevista=[], eista=" ")
+    assert faltantes_informe(vacio, None) == ["fecha de envío", "fechas de entrevista", "epetista"]

@@ -5,7 +5,7 @@
  * cuando el flag correspondiente está activo.
  */
 import { z } from "zod";
-import type { TipoReca } from "./api";
+import type { TipoReca, TipoResolucionReca } from "./api";
 
 // Catálogo de calificación RECA — Decisiones v5 D20. Lo usa también el control médico.
 export const TIPO_RECA_VALUES = [
@@ -25,6 +25,35 @@ export const TIPO_RECA_LABELS: Record<TipoReca, string> = {
   no_aplica: "No aplica",
 };
 
+// QA-004 (Pilar 04-12-2026): tipo de RECA de Reintegro, «D. Datos de la Resolución» (1–14).
+// El catálogo de arriba (TIPO_RECA_*) queda solo para el control médico.
+export const RESOLUCION_RECA_TEXTO: Record<TipoResolucionReca, string> = {
+  "1": "Accidente del Trabajo",
+  "2": "Accidente de Trayecto",
+  "3": "Enfermedad Profesional",
+  "4": "Accidente ocurrido a causa o con ocasión del trabajo con Alta Inmediata",
+  "5": "Enfermedad laboral con Alta Inmediata y/o sin Incapacidad Permanente",
+  "6": "Accidente Común",
+  "7": "Enfermedad Común",
+  "8": "Siniestro de trabajador no protegido por la Ley 16.744",
+  "9": "Accidente ocurrido en el trayecto con Alta Inmediata",
+  "10": "Accidente de dirigente sindical en cometido gremial",
+  "11": "Accidente debido a fuerza mayor extraña ajena al trabajo",
+  "12": "No se detecta enfermedad",
+  "13": "Derivación a otro organismo administrador",
+  "14": "Incidente laboral sin lesión",
+};
+export const RESOLUCION_RECA_VALUES = [
+  "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14",
+] as const satisfies readonly TipoResolucionReca[];
+
+/** El valor guardado si es una opción de la lista; si es uno anterior (EP, NPE…), vacío. */
+export function resolucionRecaOVacio(valor: string | null | undefined): TipoResolucionReca | "" {
+  return (RESOLUCION_RECA_VALUES as readonly string[]).includes(valor ?? "")
+    ? (valor as TipoResolucionReca)
+    : "";
+}
+
 const isoDate = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, "Formato de fecha inválido (YYYY-MM-DD)");
@@ -32,8 +61,8 @@ const isoDate = z
 export const recaSchema = z
   .object({
     fecha_reca: isoDate.min(1, "La fecha de la RECA es requerida"),
-    tipo_reca: z.enum(TIPO_RECA_VALUES, {
-      required_error: "El tipo de RECA es requerido",
+    tipo_reca: z.enum(RESOLUCION_RECA_VALUES, {
+      errorMap: () => ({ message: "Elige el tipo de RECA" }),
     }),
     numero_reca: z.string().trim().min(1, "El número de RECA es requerido"),
     razon_social: z.string().trim().min(1, "La razón social es requerida"),

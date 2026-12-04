@@ -98,8 +98,8 @@ export function ExternalizadoReporte({
   const [desde, setDesde] = useState("");
   const [hasta, setHasta] = useState("");
   const [soloPaciente, setSoloPaciente] = useState(false);
-  // COR-07: CEPA aún no define si los fármacos de esquema cuentan; por defecto se incluyen.
-  const [incluirEsquema, setIncluirEsquema] = useState(true);
+  // COR-07 (Pilar 04-12): los fármacos de esquema no cuentan; la casilla los agrega a pedido.
+  const [incluirEsquema, setIncluirEsquema] = useState(false);
   const m = useReporteExternalizado();
   const excel = useDescargarExternalizadoExcel();
 

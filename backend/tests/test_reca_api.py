@@ -44,7 +44,7 @@ def _crear_caso(as_admin) -> int:
 def _payload_reca(**over):
     base = {
         "fecha_reca": "2026-03-05",
-        "tipo_reca": "EP",
+        "tipo_reca": "3",
         "numero_reca": "2026-0042",
         "razon_social": "Empresa Ltda.",
         "riesgos_calificados": "Carga manual, postura forzada",

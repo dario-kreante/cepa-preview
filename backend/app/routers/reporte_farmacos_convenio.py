@@ -36,7 +36,9 @@ def get_farmacos_convenio(
     fecha_desde: Desde,
     fecha_hasta: Hasta,
     paciente_id: int | None = Query(None, description="Solo los fármacos de este paciente"),
-    incluir_esquema: bool = Query(True, description="COR-07: incluir los fármacos de esquema"),
+    incluir_esquema: bool = Query(
+        False, description="COR-07: incluir los fármacos de esquema (Pilar 04-12: por defecto no cuentan)"
+    ),
     db: Session = Depends(get_db),
     current_user=Depends(_lector_farmacos),
 ) -> ReporteFarmacosConvenioResponse:
@@ -64,7 +66,7 @@ def get_farmacos_convenio_excel(
     fecha_desde: Desde,
     fecha_hasta: Hasta,
     paciente_id: int | None = Query(None),
-    incluir_esquema: bool = Query(True),
+    incluir_esquema: bool = Query(False),
     db: Session = Depends(get_db),
     current_user=Depends(_lector_farmacos),
 ) -> Response:

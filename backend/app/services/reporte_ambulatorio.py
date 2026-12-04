@@ -69,6 +69,10 @@ class FilaAmbulatorio:
     origen: str = "SALUTEM"
     # QA-015: la glosa no está en la lista de prestaciones del Ambulatorio (hasta COR-05).
     revisar: bool = False
+    # QA-014 (Pilar 04-12): en las filas EPT, epetista, N° de entrevistas y sus fechas.
+    epetista: str | None = None
+    num_entrevistas: int | None = None
+    fechas_entrevista: str | None = None
 
 
 # QA-014 (QA 25-11): prestaciones del Seguimiento EPT que van al Ambulatorio aunque el
@@ -325,6 +329,18 @@ def aplicar_montos(db: Session, filas: list[FilaAmbulatorio]) -> list[FilaAmbula
     return filas
 
 
+def faltantes_informe(caso, fecha_envio) -> list[str]:
+    """Lo que le falta a un caso EPT para que su informe salga en el Ambulatorio (QA-014)."""
+    falta = []
+    if fecha_envio is None:
+        falta.append("fecha de envío")
+    if not caso.fechas_entrevista:
+        falta.append("fechas de entrevista")
+    if not (caso.eista or "").strip():
+        falta.append("epetista")
+    return falta
+
+
 def _filas_ept(
     db: Session,
     desde: date,
@@ -374,7 +390,9 @@ def _filas_ept(
                             len(entrevistas), caso, ing, pac))
         plazo = caso.plazo
         envio = plazo.fecha_envio if plazo is not None else None
-        if caso.informe_realizado and en_periodo(envio):
+        # QA-014 (Pilar 04-12): el informe sale solo con fecha de envío, epetista y fechas de
+        # entrevista (el N° de entrevistas es la cantidad de fechas). Ver faltantes_informe.
+        if caso.informe_realizado and en_periodo(envio) and not faltantes_informe(caso, envio):
             eventos.append((base - 2, CODIGO_INFORME_EPT, GLOSA_INFORME_EPT, envio, 1, caso, ing, pac))
         entrega = plazo.fecha_entrega_isl if plazo is not None else None
         if caso.portal_peritaje and caso.portal_peritaje_habilitado and en_periodo(entrega):
@@ -414,6 +432,8 @@ def _filas_ept(
                 codigo_prestacion=codigo, glosa_prestacion=glosa,
                 fecha=fecha, hora=None, monto_neto=None, iva=None, monto_total=None,
                 folio=ing.folio, programa=ing.programa, origen="EPT",
+                epetista=_texto(caso.eista), num_entrevistas=len(caso.fechas_entrevista) or None,
+                fechas_entrevista=", ".join(f.strftime("%d-%m-%Y") for f in sorted(caso.fechas_entrevista)) or None,
             )
         )
     return filas
@@ -425,6 +445,8 @@ ENCABEZADOS_EXCEL = (
     "Región", "Código región", "Comuna", "Código comuna", "N° cuenta", "OPA", "ODA", "RUT",
     "Nombre", "Cantidad", "Código prestación", "Glosa prestación", "Fecha", "Hora",
     "Monto neto", "IVA", "Monto total", "Folio", "Programa", "Observación",
+    # QA-014 (Pilar 04-12): datos del Seguimiento EPT en sus filas.
+    "Epetista", "N° entrevistas", "Fechas de entrevista",
 )
 
 
@@ -455,6 +477,7 @@ def generar_excel(filas: list[FilaAmbulatorio]) -> bytes:
                 f.nombre, f.cantidad, f.codigo_prestacion, f.glosa_prestacion, f.fecha, _hora_excel(f.hora),
                 f.monto_neto, f.iva, f.monto_total, f.folio, f.programa,
                 "REVISAR glosa" if f.revisar else None,
+                f.epetista, f.num_entrevistas, f.fechas_entrevista,
             ]
             for f in filas
         ),

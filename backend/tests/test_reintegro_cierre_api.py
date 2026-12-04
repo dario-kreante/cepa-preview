@@ -38,7 +38,7 @@ def _caso_con_reca(as_admin) -> int:
         f"/api/v1/reintegros/{caso_id}/reca",
         json={
             "fecha_reca": "2026-04-05",
-            "tipo_reca": "AT",
+            "tipo_reca": "1",
             "numero_reca": "2026-AT-001",
             "razon_social": "Empresa SA",
             "solicita_medidas": False,

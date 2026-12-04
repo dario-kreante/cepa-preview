@@ -32,6 +32,10 @@ class AmbulatorioItem(BaseModel):
     # «SALUTEM» (atención) o «EPT» (entrevista, informe o portal; QA-014).
     origen: str = "SALUTEM"
     revisar: bool = False
+    # QA-014 (Pilar 04-12): epetista, N° de entrevistas y fechas, en las filas EPT.
+    epetista: str | None = None
+    num_entrevistas: int | None = None
+    fechas_entrevista: str | None = None
 
 
 class ReporteAmbulatorioResponse(BaseModel):

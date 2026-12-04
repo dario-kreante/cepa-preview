@@ -28,6 +28,8 @@ export type PrecargaCaso = components["schemas"]["PrecargaCasoRead"];
 
 export type EstadoReintegro = components["schemas"]["EstadoReintegro"];
 export type TipoReca = components["schemas"]["TipoReca"];
+// QA-004 (Pilar 04-12): tipo de RECA de Reintegro según «D. Datos de la Resolución».
+export type TipoResolucionReca = components["schemas"]["TipoResolucionReca"];
 export type TipoAlta = components["schemas"]["TipoAlta"];
 export type TipoDerivacion = components["schemas"]["TipoDerivacion"];
 export type TipoTrabajador = components["schemas"]["TipoTrabajador"];

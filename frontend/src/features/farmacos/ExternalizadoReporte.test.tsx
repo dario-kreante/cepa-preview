@@ -101,10 +101,10 @@ describe("ExternalizadoReporte", () => {
     expect(screen.getByTestId("ext-resumen").textContent).toContain("REVISAR: 1");
     expect(consulta!.get("fecha_desde")).toBe("2031-05-01");
     expect(consulta!.get("paciente_id")).toBeNull();
-    expect(consulta!.get("incluir_esquema")).toBeNull(); // COR-07: por defecto se incluyen
+    expect(consulta!.get("incluir_esquema")).toBeNull(); // COR-07 (Pilar 04-12): por defecto sin esquema
   });
 
-  it("COR-07: puede excluir los fármacos de esquema", async () => {
+  it("COR-07: la casilla de esquema viene desmarcada y al marcarla los agrega", async () => {
     let consulta: URLSearchParams | null = null;
     server.use(
       http.get(URL_REPORTE, ({ request }) => {
@@ -114,10 +114,10 @@ describe("ExternalizadoReporte", () => {
     );
     envolver(<ExternalizadoReporte />);
     elegirPeriodo();
-    expect((screen.getByTestId("ext-incluir-esquema") as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByTestId("ext-incluir-esquema") as HTMLInputElement).checked).toBe(false);
     fireEvent.click(screen.getByTestId("ext-incluir-esquema"));
     fireEvent.click(screen.getByTestId("btn-generar-externalizado"));
-    await waitFor(() => expect(consulta!.get("incluir_esquema")).toBe("false"));
+    await waitFor(() => expect(consulta!.get("incluir_esquema")).toBe("true"));
   });
 
   it("puede acotarse al paciente elegido", async () => {

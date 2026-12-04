@@ -53,11 +53,11 @@ export function useProceso(casoId: number) {
   });
 }
 
-export function usePlazos(casoId: number) {
+export function usePlazos(casoId: number, enabled = true) {
   return useQuery({
     queryKey: ["ept", casoId, "plazos"],
     queryFn: () => obtenerPlazos(casoId),
-    enabled: !!casoId,
+    enabled: !!casoId && enabled,
   });
 }
 

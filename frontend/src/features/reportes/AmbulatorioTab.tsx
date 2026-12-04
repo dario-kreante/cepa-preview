@@ -48,6 +48,9 @@ const COLUMNAS = [
   "Monto total",
   "Folio",
   "Programa",
+  "Epetista",
+  "N° entrevistas",
+  "Fechas entrevista",
 ];
 
 const v = (x: string | number | null | undefined) => (x == null || x === "" ? SIN_DATO : x);
@@ -298,6 +301,9 @@ export function AmbulatorioTab() {
                       <td className="px-3 py-2">{v(it.monto_total)}</td>
                       <td className="px-3 py-2 font-mono">{it.folio}</td>
                       <td className="px-3 py-2">{v(it.programa)}</td>
+                      <td className="px-3 py-2">{v(it.epetista)}</td>
+                      <td className="px-3 py-2">{v(it.num_entrevistas)}</td>
+                      <td className="px-3 py-2 whitespace-nowrap">{v(it.fechas_entrevista)}</td>
                     </tr>
                   ))}
                 </tbody>
