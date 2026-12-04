@@ -83,10 +83,10 @@ def _fecha_local(valor: datetime) -> date:
 
 def construir_filas(
     db: Session, desde: date, hasta: date, *, paciente_id: int | None = None,
-    incluir_esquema: bool = True,
+    incluir_esquema: bool = False,
 ) -> list[FilaFarmaco]:
-    """``incluir_esquema=False`` deja solo las recetas (COR-07: CEPA aún no define si los
-    fármacos de esquema cuentan en el Externalizado; por defecto se incluyen)."""
+    """Por defecto solo recetas: los fármacos de esquema no cuentan en el Externalizado (COR-07,
+    Pilar 04-12-2026: a veces hay que corregirlos). ``incluir_esquema=True`` los agrega."""
     clasificador = cargar_clasificador(db)
     base = (
         select(RegistroFarmacologico.id, Ingreso, Paciente)

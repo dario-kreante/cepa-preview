@@ -95,7 +95,7 @@ def test_la_indicacion_anulada_sale_del_externalizado(as_admin, as_coordinacion)
     ingreso_id = _setup_registro(as_admin, rut="19.191.919-K")
     ind = _indicacion(as_admin, ingreso_id, "Melatonina 3 mg")
     hoy = date.today().isoformat()
-    params = {"fecha_desde": hoy, "fecha_hasta": hoy}
+    params = {"fecha_desde": hoy, "fecha_hasta": hoy, "incluir_esquema": "true"}
     antes = [i for i in as_coordinacion.get("/api/v1/reportes/farmacos-convenio", params=params).json()["items"]
              if i["registro_id"] == ind and i["origen"] == "Esquema"]
     assert len(antes) == 1

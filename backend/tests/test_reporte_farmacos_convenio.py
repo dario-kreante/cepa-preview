@@ -91,7 +91,7 @@ def test_incluye_los_medicamentos_del_esquema(as_coordinacion, db_session):
         )
     )
     db_session.commit()
-    [item] = _items(as_coordinacion, "Far Esquema")
+    [item] = _items(as_coordinacion, "Far Esquema", incluir_esquema="true")
     assert (item["origen"], item["fecha"], item["clasificacion"]) == ("Esquema", "2031-05-10", "Convenio 002")
     assert item["dosis"] == "1 comp / cada 24 h"
 
@@ -106,12 +106,20 @@ def test_cor07_excluir_farmacos_de_esquema(as_coordinacion, db_session):
         )
     )
     db_session.commit()
-    # Por defecto se incluyen (CEPA aún no responde si cuentan).
-    assert {i["origen"] for i in _items(as_coordinacion, "Far Sin Esquema")} == {"Receta", "Esquema"}
-    solo = _items(as_coordinacion, "Far Sin Esquema", incluir_esquema="false")
-    assert [i["origen"] for i in solo] == ["Receta"]
-    r = as_coordinacion.get(f"{URL}/excel", params={**PERIODO, "incluir_esquema": "false"})
-    assert r.status_code == 200
+    # Pilar 04-12: por defecto los de esquema no cuentan; la casilla los agrega.
+    assert [i["origen"] for i in _items(as_coordinacion, "Far Sin Esquema")] == ["Receta"]
+    con = _items(as_coordinacion, "Far Sin Esquema", incluir_esquema="true")
+    assert {i["origen"] for i in con} == {"Receta", "Esquema"}
+    from io import BytesIO
+
+    from openpyxl import load_workbook
+
+    def filas_excel(**p):
+        r = as_coordinacion.get(f"{URL}/excel", params={**PERIODO, "paciente_id": con[0]["paciente_id"], **p})
+        assert r.status_code == 200
+        return sum(1 for f in load_workbook(BytesIO(r.content)).active.iter_rows(values_only=True) if "Far Sin Esquema" in f)
+
+    assert (filas_excel(), filas_excel(incluir_esquema="true")) == (1, 2)
 
 
 def test_filtro_por_paciente_y_resumen(as_coordinacion, db_session):

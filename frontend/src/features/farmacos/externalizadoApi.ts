@@ -11,7 +11,7 @@ export interface FiltroExternalizado {
   fecha_desde: string;
   fecha_hasta: string;
   paciente_id?: number;
-  /** COR-07: false deja solo las recetas (por defecto se incluyen los fármacos de esquema). */
+  /** COR-07: true agrega los fármacos de esquema (por defecto solo recetas; Pilar 04-12). */
   incluir_esquema?: boolean;
 }
 
@@ -20,7 +20,7 @@ function query(f: FiltroExternalizado) {
     fecha_desde: f.fecha_desde,
     fecha_hasta: f.fecha_hasta,
     ...(f.paciente_id ? { paciente_id: f.paciente_id } : {}),
-    ...(f.incluir_esquema === false ? { incluir_esquema: false } : {}),
+    ...(f.incluir_esquema ? { incluir_esquema: true } : {}),
   };
 }
 
