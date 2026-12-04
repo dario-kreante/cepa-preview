@@ -1,0 +1,15 @@
+# SIGE-CEPA · rotación de los logs de la aplicación
+# Destino: /etc/logrotate.d/sige-cepa   (dueño root, 644). Probar: sudo logrotate -d /etc/logrotate.d/sige-cepa
+# Los logs del sync SALUTEM y del job de alertas crecen sin límite si no se rotan.
+# copytruncate: los procesos de cron abren el archivo en cada ejecución y no reciben señales.
+# Los logs de nginx ya los rota /etc/logrotate.d/nginx; los de la API van a journald.
+/home/segicepa/sige-cepa/logs/*.log {
+    su segicepa segicepa
+    weekly
+    rotate 12
+    compress
+    delaycompress
+    missingok
+    notifempty
+    copytruncate
+}

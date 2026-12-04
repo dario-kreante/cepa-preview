@@ -1,0 +1,19 @@
+# SIGE-CEPA · crontab del usuario segicepa en PRODUCCIÓN (manual, 8.4)
+# Instalar como segicepa (NO como root), después de la verificación post-despliegue (paso a
+# producción, 3.0 y 4.0):
+#   cp ~/sige-cepa/ops/vm/run-*.sh ~/sige-cepa/ && chmod +x ~/sige-cepa/run-*.sh
+#   crontab ~/sige-cepa/ops/produccion/config/cron/crontab-segicepa.txt && crontab -l
+# Reemplaza el crontab entero: en PROD la API la levanta systemd (sige-cepa-api), así que no
+# van @reboot ni el watchdog de DEV/QA. Hora de la VM: America/Santiago.
+# Cada script exporta el entorno Oracle, usa flock para no superponer ejecuciones y escribe
+# en ~/sige-cepa/logs/. Con SALUTEM_SYNC_HABILITADO=false los modos del sync no salen a la red.
+
+# Sincronización SALUTEM (solo lectura)
+*/5 * * * * $HOME/sige-cepa/run-salutem-sync.sh caliente
+7 * * * *   $HOME/sige-cepa/run-salutem-sync.sh tibia
+# Fría: una vez al día, en un horario en que SALUTEM productivo responda (en QA corre a las
+# 13:32 porque SALUTEM QA no responde de noche).
+<<COMPLETAR: minuto y hora de la fría, p. ej. 30 3>> * * * $HOME/sige-cepa/run-salutem-sync.sh fria
+
+# Alertas diarias: lunes a viernes a las 07:00
+0 7 * * 1-5 $HOME/sige-cepa/run-alertas.sh
