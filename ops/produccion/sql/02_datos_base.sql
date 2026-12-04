@@ -1,5 +1,5 @@
 -- SIGE-CEPA — datos base
--- Esquema: UTCEPA01 · versión de la base: 1640 · generado el 02-12-2026
+-- Esquema: UTCEPA01 · versión de la base: 1650 · generado el 04-12-2026
 -- Generado con ops/produccion/generar_sql.py a partir de las migraciones de Alembic.
 -- No editar a mano: si cambia una migración, se vuelve a generar.
 
@@ -13,25 +13,25 @@ UPDATE UTCEPA01.control_medico SET estado_reca = NULL WHERE estado_reca IN ('pen
 INSERT INTO UTCEPA01.salutem_sync_lease (nombre, dueno, vence_en) VALUES ('salutem', NULL, TO_DATE('2000-01-01 00:00:00', 'YYYY-MM-DD HH24:MI:SS'))
 /
 
-INSERT INTO UTCEPA01.config_alerta (tipo, dias, habiles, activo, actualizado_por, updated_at) VALUES ('vencimiento_licencia', 3, 1, 1, 'migracion', TO_TIMESTAMP('2026-12-02 20:52:20.019543', 'YYYY-MM-DD HH24:MI:SS.FF'))
+INSERT INTO UTCEPA01.config_alerta (tipo, dias, habiles, activo, actualizado_por, updated_at) VALUES ('vencimiento_licencia', 3, 1, 1, 'migracion', TO_TIMESTAMP('2026-12-04 22:15:27.261977', 'YYYY-MM-DD HH24:MI:SS.FF'))
 /
 
-INSERT INTO UTCEPA01.config_alerta (tipo, dias, habiles, activo, actualizado_por, updated_at) VALUES ('plazo_ept', 5, 1, 1, 'migracion', TO_TIMESTAMP('2026-12-02 20:52:20.019543', 'YYYY-MM-DD HH24:MI:SS.FF'))
+INSERT INTO UTCEPA01.config_alerta (tipo, dias, habiles, activo, actualizado_por, updated_at) VALUES ('plazo_ept', 5, 1, 1, 'migracion', TO_TIMESTAMP('2026-12-04 22:15:27.261977', 'YYYY-MM-DD HH24:MI:SS.FF'))
 /
 
-INSERT INTO UTCEPA01.config_alerta (tipo, dias, habiles, activo, actualizado_por, updated_at) VALUES ('plazo_isl', 5, 1, 1, 'migracion', TO_TIMESTAMP('2026-12-02 20:52:20.019543', 'YYYY-MM-DD HH24:MI:SS.FF'))
+INSERT INTO UTCEPA01.config_alerta (tipo, dias, habiles, activo, actualizado_por, updated_at) VALUES ('plazo_isl', 5, 1, 1, 'migracion', TO_TIMESTAMP('2026-12-04 22:15:27.261977', 'YYYY-MM-DD HH24:MI:SS.FF'))
 /
 
-INSERT INTO UTCEPA01.config_alerta (tipo, dias, habiles, activo, actualizado_por, updated_at) VALUES ('receta_por_renovar', 5, 0, 1, 'migracion', TO_TIMESTAMP('2026-12-02 20:52:20.019543', 'YYYY-MM-DD HH24:MI:SS.FF'))
+INSERT INTO UTCEPA01.config_alerta (tipo, dias, habiles, activo, actualizado_por, updated_at) VALUES ('receta_por_renovar', 5, 0, 1, 'migracion', TO_TIMESTAMP('2026-12-04 22:15:27.261977', 'YYYY-MM-DD HH24:MI:SS.FF'))
 /
 
-INSERT INTO UTCEPA01.config_alerta (tipo, dias, habiles, activo, actualizado_por, updated_at) VALUES ('oda_por_vencer', 7, 0, 1, 'migracion', TO_TIMESTAMP('2026-12-02 20:52:20.019543', 'YYYY-MM-DD HH24:MI:SS.FF'))
+INSERT INTO UTCEPA01.config_alerta (tipo, dias, habiles, activo, actualizado_por, updated_at) VALUES ('oda_por_vencer', 7, 0, 1, 'migracion', TO_TIMESTAMP('2026-12-04 22:15:27.261977', 'YYYY-MM-DD HH24:MI:SS.FF'))
 /
 
-INSERT INTO UTCEPA01.config_alerta (tipo, dias, habiles, activo, actualizado_por, updated_at) VALUES ('control_medico', 7, 0, 1, 'migracion', TO_TIMESTAMP('2026-12-02 20:52:20.019543', 'YYYY-MM-DD HH24:MI:SS.FF'))
+INSERT INTO UTCEPA01.config_alerta (tipo, dias, habiles, activo, actualizado_por, updated_at) VALUES ('control_medico', 7, 0, 1, 'migracion', TO_TIMESTAMP('2026-12-04 22:15:27.261977', 'YYYY-MM-DD HH24:MI:SS.FF'))
 /
 
-INSERT INTO UTCEPA01.config_alerta (tipo, dias, habiles, activo, actualizado_por, updated_at) VALUES ('consentimiento_pendiente', 30, 0, 1, 'migracion', TO_TIMESTAMP('2026-12-02 20:52:20.019543', 'YYYY-MM-DD HH24:MI:SS.FF'))
+INSERT INTO UTCEPA01.config_alerta (tipo, dias, habiles, activo, actualizado_por, updated_at) VALUES ('consentimiento_pendiente', 30, 0, 1, 'migracion', TO_TIMESTAMP('2026-12-04 22:15:27.261977', 'YYYY-MM-DD HH24:MI:SS.FF'))
 /
 
 INSERT INTO UTCEPA01.festivo (fecha, descripcion) VALUES (TO_DATE('2026-01-01', 'YYYY-MM-DD'), 'Año Nuevo')
@@ -174,7 +174,7 @@ UPDATE UTCEPA01.control_medico SET gaf_tramo = (
     WHERE gaf IS NOT NULL AND gaf_tramo IS NULL
 /
 
-INSERT INTO UTCEPA01.config_alerta (tipo, dias, habiles, activo, actualizado_por, updated_at) VALUES ('gaf_licencia', 30, 0, 0, 'migracion', TO_TIMESTAMP('2026-12-02 20:52:20.021722', 'YYYY-MM-DD HH24:MI:SS.FF'))
+INSERT INTO UTCEPA01.config_alerta (tipo, dias, habiles, activo, actualizado_por, updated_at) VALUES ('gaf_licencia', 30, 0, 0, 'migracion', TO_TIMESTAMP('2026-12-04 22:15:27.265553', 'YYYY-MM-DD HH24:MI:SS.FF'))
 /
 
 INSERT INTO UTCEPA01.profesional (nombre, origen, activo, created_at) SELECT DISTINCT control_medico.medico_tratante, 'SALUTEM' AS anon_1, 1 AS anon_2, CURRENT_TIMESTAMP AS current_timestamp_1 
@@ -182,25 +182,25 @@ FROM UTCEPA01.control_medico
 WHERE control_medico.origen = 'SALUTEM' AND control_medico.medico_tratante != 'Sin profesional informado'
 /
 
-INSERT INTO UTCEPA01.config_alerta (tipo, dias, habiles, activo, actualizado_por, updated_at) VALUES ('inasistencia', 0, 0, 1, 'migracion', TO_TIMESTAMP('2026-12-02 20:52:20.024619', 'YYYY-MM-DD HH24:MI:SS.FF'))
+INSERT INTO UTCEPA01.config_alerta (tipo, dias, habiles, activo, actualizado_por, updated_at) VALUES ('inasistencia', 0, 0, 1, 'migracion', TO_TIMESTAMP('2026-12-04 22:15:27.270374', 'YYYY-MM-DD HH24:MI:SS.FF'))
 /
 
 UPDATE UTCEPA01.alerta_notif SET usuario_id=NULL WHERE alerta_notif.usuario_id IS NOT NULL AND alerta_notif.estado IN ('pendiente', 'leida')
 /
 
-INSERT INTO UTCEPA01.config_alerta (tipo, dias, habiles, activo, actualizado_por, updated_at) VALUES ('posible_encuadre', 0, 0, 1, 'migracion', TO_TIMESTAMP('2026-12-02 20:52:20.025312', 'YYYY-MM-DD HH24:MI:SS.FF'))
+INSERT INTO UTCEPA01.config_alerta (tipo, dias, habiles, activo, actualizado_por, updated_at) VALUES ('posible_encuadre', 0, 0, 1, 'migracion', TO_TIMESTAMP('2026-12-04 22:15:27.271523', 'YYYY-MM-DD HH24:MI:SS.FF'))
 /
 
-INSERT INTO UTCEPA01.config_alerta (tipo, dias, habiles, activo, actualizado_por, updated_at) VALUES ('cita_fuera_de_oda', 30, 0, 1, 'migracion', TO_TIMESTAMP('2026-12-02 20:52:20.025470', 'YYYY-MM-DD HH24:MI:SS.FF'))
+INSERT INTO UTCEPA01.config_alerta (tipo, dias, habiles, activo, actualizado_por, updated_at) VALUES ('cita_fuera_de_oda', 30, 0, 1, 'migracion', TO_TIMESTAMP('2026-12-04 22:15:27.272144', 'YYYY-MM-DD HH24:MI:SS.FF'))
 /
 
-INSERT INTO UTCEPA01.config_alerta (tipo, dias, habiles, activo, actualizado_por, updated_at) VALUES ('plazo_insumos_ept', 0, 0, 1, 'migracion', TO_TIMESTAMP('2026-12-02 20:52:20.025625', 'YYYY-MM-DD HH24:MI:SS.FF'))
+INSERT INTO UTCEPA01.config_alerta (tipo, dias, habiles, activo, actualizado_por, updated_at) VALUES ('plazo_insumos_ept', 0, 0, 1, 'migracion', TO_TIMESTAMP('2026-12-04 22:15:27.272630', 'YYYY-MM-DD HH24:MI:SS.FF'))
 /
 
-INSERT INTO UTCEPA01.config_alerta (tipo, dias, habiles, activo, actualizado_por, updated_at) VALUES ('reca_por_solicitar', 5, 0, 1, 'migracion', TO_TIMESTAMP('2026-12-02 20:52:20.026981', 'YYYY-MM-DD HH24:MI:SS.FF'))
+INSERT INTO UTCEPA01.config_alerta (tipo, dias, habiles, activo, actualizado_por, updated_at) VALUES ('reca_por_solicitar', 5, 0, 1, 'migracion', TO_TIMESTAMP('2026-12-04 22:15:27.276781', 'YYYY-MM-DD HH24:MI:SS.FF'))
 /
 
-INSERT INTO UTCEPA01.config_alerta (tipo, dias, habiles, activo, actualizado_por, updated_at) VALUES ('proyeccion_reintegro', 0, 0, 1, 'migracion', TO_TIMESTAMP('2026-12-02 20:52:20.026982', 'YYYY-MM-DD HH24:MI:SS.FF'))
+INSERT INTO UTCEPA01.config_alerta (tipo, dias, habiles, activo, actualizado_por, updated_at) VALUES ('proyeccion_reintegro', 0, 0, 1, 'migracion', TO_TIMESTAMP('2026-12-04 22:15:27.276785', 'YYYY-MM-DD HH24:MI:SS.FF'))
 /
 
 UPDATE UTCEPA01.cita SET estado = 'recepcionada' WHERE estado = 'agendada' AND salutem_cita_id IN (SELECT cita_id FROM UTCEPA01.salutem_cita WHERE estado_id = 8)
@@ -209,7 +209,7 @@ UPDATE UTCEPA01.cita SET estado = 'recepcionada' WHERE estado = 'agendada' AND s
 INSERT INTO UTCEPA01.ingreso_cierre (ingreso_id, motivo_cierre, fecha_cierre, cerrado_por, cerrado_en) SELECT id, motivo_cierre, CAST(fecha_cierre AS DATE), COALESCE(cierre_usuario, 'sistema'), fecha_cierre FROM UTCEPA01.ingreso WHERE estado = 'cerrado' AND motivo_cierre IS NOT NULL AND fecha_cierre IS NOT NULL
 /
 
-INSERT INTO UTCEPA01.config_alerta (tipo, dias, habiles, activo, actualizado_por, updated_at) VALUES ('pendiente_remitir_isl', 7, 0, 1, 'migracion', TO_TIMESTAMP('2026-12-02 20:52:20.028010', 'YYYY-MM-DD HH24:MI:SS.FF'))
+INSERT INTO UTCEPA01.config_alerta (tipo, dias, habiles, activo, actualizado_por, updated_at) VALUES ('pendiente_remitir_isl', 7, 0, 1, 'migracion', TO_TIMESTAMP('2026-12-04 22:15:27.280601', 'YYYY-MM-DD HH24:MI:SS.FF'))
 /
 
 UPDATE UTCEPA01.config_alerta SET dias = 15 WHERE tipo = 'reca_por_solicitar' AND dias = 5
@@ -986,10 +986,22 @@ INSERT INTO UTCEPA01.farmaco_externalizado (glosa, convenio_001, convenio_002) V
 INSERT INTO UTCEPA01.farmaco_externalizado (glosa, convenio_001, convenio_002) VALUES ('ZOPINOM 3MG X 30 COMPRIMI', 0, 1)
 /
 
-INSERT INTO UTCEPA01.config_alerta (tipo, dias, habiles, activo, actualizado_por, updated_at) VALUES ('licencia_sin_reintegro', 90, 0, 1, 'migracion', TO_TIMESTAMP('2026-12-02 20:52:20.041797', 'YYYY-MM-DD HH24:MI:SS.FF'))
+INSERT INTO UTCEPA01.config_alerta (tipo, dias, habiles, activo, actualizado_por, updated_at) VALUES ('licencia_sin_reintegro', 90, 0, 1, 'migracion', TO_TIMESTAMP('2026-12-04 22:15:27.311692', 'YYYY-MM-DD HH24:MI:SS.FF'))
 /
 
-INSERT INTO UTCEPA01.alembic_version (version_num) VALUES ('1640')
+UPDATE UTCEPA01.reca SET tipo_reca='3' WHERE reca.tipo_reca = 'EP'
+/
+
+UPDATE UTCEPA01.reca SET tipo_reca='7' WHERE reca.tipo_reca = 'EC'
+/
+
+UPDATE UTCEPA01.reca SET tipo_reca='1' WHERE reca.tipo_reca = 'AT'
+/
+
+UPDATE UTCEPA01.reca SET tipo_reca='6' WHERE reca.tipo_reca = 'AC'
+/
+
+INSERT INTO UTCEPA01.alembic_version (version_num) VALUES ('1650')
 /
 
 COMMIT
