@@ -144,6 +144,8 @@ CEPAPROD =
 EOF
 ```
 
+La plantilla lista para completar está en `ops/produccion/config/oracle/tnsnames.ora`.
+
 Las librerías se cargan con `LD_LIBRARY_PATH=~/opt/instantclient_19_26` y `TNS_ADMIN=~/opt/tns`. Los scripts de arranque las exportan **antes** de lanzar cada proceso; configurar `ORACLE_CLIENT_LIB_DIR` en la aplicación no basta por sí solo.
 
 ---
@@ -184,13 +186,14 @@ cd ~/sige-cepa/backend
 
 ## 6. Configuración del archivo .env
 
-El archivo `~/sige-cepa/backend/.env` reúne toda la configuración sensible. Se crea a partir de `backend/.env.example`, con permisos `600`, y **nunca se versiona**.
+El archivo `~/sige-cepa/backend/.env` reúne toda la configuración sensible. Se crea a partir de la plantilla de producción `ops/produccion/config/backend.env` (todas las variables, con un comentario cada una y marcadores `<<COMPLETAR: …>>` donde va un dato de UTalca), con permisos `600`, y **nunca se versiona**.
 
 ```bash
 cd ~/sige-cepa/backend
-cp .env.example .env
+cp ../ops/produccion/config/backend.env .env
 chmod 600 .env
 nano .env
+grep -n 'COMPLETAR' .env     # no debe quedar ninguno
 ```
 
 ### 6.1 Entorno de la aplicación
@@ -276,56 +279,18 @@ sudo chown root:root /etc/nginx/ssl/*
 ```
 
 ### 7.2 Sitio de nginx
-Archivo `/etc/nginx/sites-available/sige-cepa`:
-```nginx
-server {
-    listen 80;
-    server_name [DOMINIO];
-    return 301 https://[DOMINIO]$request_uri;
-}
-
-server {
-    listen 443 ssl http2;
-    server_name [DOMINIO];
-
-    ssl_certificate     /etc/nginx/ssl/dominio.fullchain.crt;
-    ssl_certificate_key /etc/nginx/ssl/dominio.key;
-    ssl_protocols TLSv1.2 TLSv1.3;
-    ssl_ciphers HIGH:!aNULL:!MD5;
-    ssl_session_cache shared:SSL:10m;
-
-    root /var/www/sige-cepa;
-    index index.html;
-
-    # Lectura de PDF de licencias (hasta 10 MB)
-    client_max_body_size 12m;
-
-    access_log /var/log/nginx/sige-cepa.access.log;
-    error_log  /var/log/nginx/sige-cepa.error.log;
-
-    location /api/ {
-        proxy_pass http://127.0.0.1:8000;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-        proxy_read_timeout 120s;
-    }
-
-    location = /health {
-        proxy_pass http://127.0.0.1:8000;
-    }
-
-    # Aplicación de una sola página: toda ruta desconocida devuelve index.html
-    location / {
-        try_files $uri $uri/ /index.html;
-    }
-
-    location ~ /\.(?!well-known).* {
-        deny all;
-    }
-}
+El sitio listo está en `ops/produccion/config/nginx/sige-cepa.conf`. Se copia a `/etc/nginx/sites-available/sige-cepa` y se completan sus marcadores: el dominio (dos `server_name`) y el nombre de los archivos del certificado del punto 7.1.
+```bash
+sudo cp ~/sige-cepa/ops/produccion/config/nginx/sige-cepa.conf /etc/nginx/sites-available/sige-cepa
+sudo nano /etc/nginx/sites-available/sige-cepa
 ```
+Qué hace:
+- Redirige HTTP (80) a HTTPS (443) y sirve HTTPS con TLS 1.2/1.3 y el certificado de `/etc/nginx/ssl/`.
+- Sirve el frontend estático desde `/var/www/sige-cepa`; toda ruta desconocida devuelve `index.html` (aplicación de una sola página).
+- Hace de proxy de `/api/` y `/health` hacia la API en `127.0.0.1:8000`.
+- Acepta archivos de hasta 12 MB (PDF de licencias y planillas Excel).
+- Agrega cabeceras de seguridad (HSTS, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`) y oculta la versión de nginx.
+- Bloquea los archivos ocultos y escribe sus logs en `/var/log/nginx/sige-cepa.*.log`.
 
 ### 7.3 Activar y verificar
 ```bash
@@ -359,44 +324,34 @@ export TNS_ADMIN=$HOME/opt/tns
 Después, ese usuario crea el resto de las cuentas desde la propia aplicación.
 
 ### 8.3 Servicio de la API (systemd)
-Archivo `/etc/systemd/system/sige-cepa-api.service`:
-```ini
-[Unit]
-Description=SIGE-CEPA API (uvicorn)
-After=network-online.target
-
-[Service]
-User=segicepa
-WorkingDirectory=/home/segicepa/sige-cepa/backend
-Environment=LD_LIBRARY_PATH=/home/segicepa/opt/instantclient_19_26
-Environment=TNS_ADMIN=/home/segicepa/opt/tns
-ExecStart=/home/segicepa/sige-cepa/backend/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --proxy-headers
-Restart=always
-RestartSec=5
-
-[Install]
-WantedBy=multi-user.target
-```
+El servicio listo está en `ops/produccion/config/systemd/sige-cepa-api.service`: uvicorn como `segicepa`, solo en `127.0.0.1:8000`, con el `.env` como `EnvironmentFile`, el entorno Oracle (`LD_LIBRARY_PATH`, `TNS_ADMIN`) y reinicio automático.
 ```bash
+sudo cp ~/sige-cepa/ops/produccion/config/systemd/sige-cepa-api.service /etc/systemd/system/
+sudo systemd-analyze verify /etc/systemd/system/sige-cepa-api.service
 sudo systemctl daemon-reload
 sudo systemctl enable --now sige-cepa-api
 ```
 En DEV y QA, la API se arranca con `~/sige-cepa/run-api.sh` desde `@reboot` en el crontab y la vigila un watchdog cada 5 minutos. En PROD se recomienda systemd, que reinicia el servicio solo; con eso el watchdog deja de hacer falta.
 
 ### 8.4 Procesos programados (crontab del usuario segicepa)
+El crontab listo está en `ops/produccion/config/cron/crontab-segicepa.txt` (hay que completar el horario de la sincronización fría):
 ```bash
 cp ~/sige-cepa/ops/vm/run-*.sh ~/sige-cepa/ && chmod +x ~/sige-cepa/run-*.sh
-crontab -e
+nano ~/sige-cepa/ops/produccion/config/cron/crontab-segicepa.txt
+crontab ~/sige-cepa/ops/produccion/config/cron/crontab-segicepa.txt && crontab -l
 ```
+Contenido:
 ```
 # Sincronización SALUTEM (solo lectura)
 */5 * * * * $HOME/sige-cepa/run-salutem-sync.sh caliente
 7 * * * *   $HOME/sige-cepa/run-salutem-sync.sh tibia
-32 13 * * * $HOME/sige-cepa/run-salutem-sync.sh fria
+MM HH * * * $HOME/sige-cepa/run-salutem-sync.sh fria   # horario a definir
 # Alertas diarias, lunes a viernes 07:00
 0 7 * * 1-5 $HOME/sige-cepa/run-alertas.sh
 ```
 Cada script exporta el entorno Oracle, usa `flock` para no superponer ejecuciones y escribe su log en `~/sige-cepa/logs/`. La sincronización fría corre a las 13:32 en QA porque SALUTEM QA no responde de noche; en PROD, el horario se ajusta según la disponibilidad de SALUTEM productivo **[PENDIENTE]**.
+
+Los logs de `~/sige-cepa/logs/` se rotan con `ops/produccion/config/logrotate/sige-cepa`, que se copia a `/etc/logrotate.d/sige-cepa` (dueño root, 644).
 
 ### 8.5 Carga inicial desde SALUTEM
 Solo se ejecuta una vez, después de configurar SALUTEM en el `.env`:

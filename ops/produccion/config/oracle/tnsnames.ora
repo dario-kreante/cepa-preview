@@ -1,0 +1,9 @@
+# SIGE-CEPA · alias TNS de la base PROD (manual, 4.3)
+# Destino: /home/segicepa/opt/tns/tnsnames.ora   (lo encuentra por TNS_ADMIN=/home/segicepa/opt/tns)
+# El dato de la base es un SID, no un service name: con host:puerto/servicio la conexión
+# falla con ORA-12154. DATABASE_URL usa este alias: oracle+oracledb://USUARIO:CLAVE@CEPAPROD
+CEPAPROD =
+  (DESCRIPTION =
+    (ADDRESS = (PROTOCOL = TCP)(HOST = <<COMPLETAR: host Oracle PROD (DBA)>>)(PORT = <<COMPLETAR: puerto, habitualmente 1521 (DBA)>>))
+    (CONNECT_DATA = (SID = <<COMPLETAR: SID PROD (DBA)>>))
+  )

@@ -89,6 +89,27 @@ En PROD la clave del esquema no se entrega al proveedor. La define el DBA al eje
 
 ---
 
+## Archivos de configuración (carpeta `ops/produccion/config/`)
+
+El paquete de la versión trae listos los archivos de configuración del servidor PROD. Infraestructura solo los copia a su ruta y completa los marcadores `<<COMPLETAR: …>>` con los datos de la tabla de requisitos. Ninguno trae claves.
+
+| Archivo | Destino en el servidor |
+|---|---|
+| `backend.env` | `/home/segicepa/sige-cepa/backend/.env` (600) |
+| `oracle/tnsnames.ora` | `/home/segicepa/opt/tns/tnsnames.ora` |
+| `nginx/sige-cepa.conf` | `/etc/nginx/sites-available/sige-cepa` |
+| `systemd/sige-cepa-api.service` | `/etc/systemd/system/sige-cepa-api.service` |
+| `cron/crontab-segicepa.txt` | crontab del usuario `segicepa` |
+| `logrotate/sige-cepa` | `/etc/logrotate.d/sige-cepa` |
+
+`frontend.env` no va al servidor: Kreante lo usa para compilar el frontend del paquete. El detalle de cada archivo, sus marcadores y quién entrega cada dato está en `ops/produccion/config/README.md`. Antes de arrancar, ningún archivo instalado debe tener marcadores:
+```bash
+sudo grep -rn 'COMPLETAR' ~/sige-cepa/backend/.env ~/opt/tns/tnsnames.ora /etc/nginx/sites-available/sige-cepa /etc/systemd/system/sige-cepa-api.service /etc/logrotate.d/sige-cepa
+crontab -l | grep COMPLETAR
+```
+
+---
+
 ## RESPALDO
 
 Al ser la **primera instalación**, en PROD no hay una versión anterior que respaldar. Para futuras versiones:
@@ -120,7 +141,7 @@ Seguir el *Manual de Instalación*, secciones 3 y 4: nginx, uv, Python 3.12, Ora
 3. Copiar el frontend a `/var/www/sige-cepa`.
 
 ### 1.3 Configuración (.env)
-1. Crear `/home/segicepa/sige-cepa/backend/.env` a partir de `.env.example` (manual, sección 6), con permisos 600.
+1. Crear `/home/segicepa/sige-cepa/backend/.env` a partir de `ops/produccion/config/backend.env` (manual, sección 6), con permisos 600.
 2. Valores obligatorios en PROD: `ENTORNO=prod`, `DATABASE_URL` hacia `CEPAPROD`, `FRONTEND_URL` y `CORS_ORIGINS` con el dominio productivo, y un `JWT_SECRET` nuevo.
 3. La clave Oracle la escribe DTI directamente en el servidor; no pasa por Kreante.
 4. SALUTEM, SMTP y SAML: con los datos de producción de la tabla de credenciales.

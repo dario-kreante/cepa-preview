@@ -1,0 +1,36 @@
+# SIGE-CEPA · servicio de la API (uvicorn)
+# Destino: /etc/systemd/system/sige-cepa-api.service
+#   sudo systemctl daemon-reload && sudo systemctl enable --now sige-cepa-api
+# Logs: journalctl -u sige-cepa-api
+# Reemplaza en PROD al arranque por @reboot + watchdog que se usa en DEV y QA (manual, 8.3).
+
+[Unit]
+Description=SIGE-CEPA API (uvicorn)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=segicepa
+Group=segicepa
+WorkingDirectory=/home/segicepa/sige-cepa/backend
+# Configuración de la app (manual, sección 6). La app también lee este .env desde el
+# WorkingDirectory; cargarlo aquí deja las variables visibles para el proceso.
+EnvironmentFile=/home/segicepa/sige-cepa/backend/.env
+# Oracle en modo Thick: el Instant Client y el alias TNS CEPAPROD tienen que estar en el
+# entorno ANTES de que arranque Python (ORACLE_CLIENT_LIB_DIR solo no basta).
+Environment=LD_LIBRARY_PATH=/home/segicepa/opt/instantclient_19_26
+Environment=TNS_ADMIN=/home/segicepa/opt/tns
+Environment=TZ=America/Santiago
+# Solo en 127.0.0.1: nginx es el único que habla con la API. --proxy-headers toma la IP
+# real y el esquema https de nginx (X-Forwarded-*), que llegan desde 127.0.0.1.
+ExecStart=/home/segicepa/sige-cepa/backend/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --proxy-headers --forwarded-allow-ips 127.0.0.1
+Restart=always
+RestartSec=5
+# Protecciones básicas (la app solo escribe en /home/segicepa/sige-cepa/logs y /tmp).
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target
