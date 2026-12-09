@@ -344,6 +344,7 @@ def _construir_hitos_ept(
     Destinatario: ver _resolver_usuario, vía CasoEpt.ingreso_id (hoy None).
     ``caso_ept_id`` limita los hitos a un caso (QA-009: alertas al guardar el caso).
     """
+    from app.domain.enums_ept import EstadoEpt  # local import
     from app.models.ept import CasoEpt, PlazoEpt  # local import
     from app.services.alertas_cierre import ids_ingresos_cerrados  # local import
 
@@ -359,6 +360,8 @@ def _construir_hitos_ept(
     for plazo_ept in filas:
         caso = db.get(CasoEpt, plazo_ept.caso_ept_id)
         if caso is None or caso.ingreso_id in cerrados:
+            continue
+        if caso.estado != EstadoEpt.ABIERTO.value:  # QA 09-12: caso EPT cerrado, sin alertas
             continue
         usuario_id = _resolver_usuario(caso.ingreso_id, db)
         informe, isl = plazo_ept.plazo_informe_ept, plazo_ept.plazo_portal_isl

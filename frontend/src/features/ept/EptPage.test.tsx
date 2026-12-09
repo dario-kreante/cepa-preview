@@ -470,6 +470,60 @@ describe("EptPage", () => {
     await waitFor(() => expect(screen.queryByText("Caso N° 55")).not.toBeInTheDocument());
   });
 
+  // ── QA 09-12: cerrar y reabrir un caso EPT ─────────────────────────────────
+
+  it("Administrativo cierra un caso abierto tras confirmar", async () => {
+    let body: Record<string, unknown> | undefined;
+    server.use(
+      http.get(`${BASE}/api/v1/casos-ept/:casoId`, () => HttpResponse.json(MOCK_CASO)),
+      http.patch(`${BASE}/api/v1/casos-ept/:casoId`, async ({ request }) => {
+        body = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({ ...MOCK_CASO, estado: "cerrado" });
+      })
+    );
+    renderPage(ADMIN_TOKEN, "/ept?caso=55");
+
+    const boton = await screen.findByTestId("btn-cambiar-estado-caso", {}, { timeout: 8000 });
+    expect(boton).toHaveTextContent("Cerrar caso");
+    await userEvent.click(boton);
+    await userEvent.click(await screen.findByTestId("btn-confirmar-estado-caso"));
+
+    await waitFor(() => expect(body).toEqual({ estado: "cerrado" }));
+  });
+
+  it("un caso cerrado ofrece reabrirlo", async () => {
+    let body: Record<string, unknown> | undefined;
+    server.use(
+      http.get(`${BASE}/api/v1/casos-ept/:casoId`, () =>
+        HttpResponse.json({ ...MOCK_CASO, estado: "cerrado" })
+      ),
+      http.patch(`${BASE}/api/v1/casos-ept/:casoId`, async ({ request }) => {
+        body = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json(MOCK_CASO);
+      })
+    );
+    renderPage(ADMIN_TOKEN, "/ept?caso=55");
+
+    const boton = await screen.findByTestId("btn-cambiar-estado-caso", {}, { timeout: 8000 });
+    expect(boton).toHaveTextContent("Reabrir caso");
+    await userEvent.click(boton);
+    await userEvent.click(await screen.findByTestId("btn-confirmar-estado-caso"));
+
+    await waitFor(() => expect(body).toEqual({ estado: "abierto" }));
+  });
+
+  it("un caso que no corresponde no ofrece cerrar ni reabrir", async () => {
+    server.use(
+      http.get(`${BASE}/api/v1/casos-ept/:casoId`, () =>
+        HttpResponse.json({ ...MOCK_CASO, estado: "no_corresponde", corresponde_ept: false })
+      )
+    );
+    renderPage(ADMIN_TOKEN, "/ept?caso=55");
+
+    await screen.findByText("Caso N° 55", {}, { timeout: 8000 });
+    expect(screen.queryByTestId("btn-cambiar-estado-caso")).not.toBeInTheDocument();
+  });
+
   it("CA-012, ahora sí: Coordinacion NO ve el botón Eliminar", async () => {
     server.use(
       http.get(`${BASE}/api/v1/casos-ept/:casoId`, () => HttpResponse.json(MOCK_CASO))
