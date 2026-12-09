@@ -155,11 +155,14 @@ Las librerías se cargan con `LD_LIBRARY_PATH=~/opt/instantclient_19_26` y `TNS_
 ### 5.1 Recibir el paquete de la versión
 Kreante entrega un archivo `sige-cepa-<versión>.tar.gz` con esta estructura:
 ```
-backend/        código de la API, migraciones Alembic, pyproject.toml y uv.lock
+VERSION         versión, etiqueta, migración y comando de instalación sin Internet
+backend/        código de la API, migraciones Alembic, pyproject.toml, uv.lock y requirements-prod.txt
 frontend-dist/  frontend ya compilado (HTML, JS y CSS estáticos)
-ops/            scripts de arranque, cron y configuración nginx de referencia
-wheels/         dependencias Python empaquetadas, por si el servidor no tiene salida a Internet
+ops/            scripts de cron, SQL de producción y archivos de configuración (ops/produccion/config/)
+wheels/         dependencias Python (Python 3.12, Linux x86_64), por si el servidor no tiene salida a Internet
 ```
+
+`requirements-prod.txt` es la lista exacta de dependencias de producción, exportada de `uv.lock`. Junto con `wheels/` permite instalar sin Internet (punto 5.3).
 
 Este paquete se empaqueta con `COPYFILE_DISABLE=1 tar --no-xattrs` para que no lleve los archivos `._*` de macOS: Alembic intentaría importarlos como migraciones y fallaría con "null bytes".
 
@@ -175,11 +178,23 @@ cp -a ~/sige-cepa/frontend-dist/. /var/www/sige-cepa/
 ```
 
 ### 5.3 Instalar dependencias del backend
+Con salida a Internet (descarga las versiones fijadas en `uv.lock`):
 ```bash
 cd ~/sige-cepa/backend
 ~/.local/bin/uv sync --frozen --no-dev
-# Sin salida a Internet:
-# ~/.local/bin/uv sync --frozen --no-dev --find-links ../wheels
+```
+
+Sin salida a Internet, con las dependencias de `wheels/`:
+```bash
+cd ~/sige-cepa/backend
+~/.local/bin/uv venv --python 3.12 .venv
+~/.local/bin/uv pip install --python .venv/bin/python --offline --no-index --find-links ../wheels -r requirements-prod.txt
+```
+No se usa `uv sync --find-links ../wheels`: `uv.lock` apunta a PyPI y, sin red, uv no toma los archivos locales. El proyecto no necesita instalarse como paquete: uvicorn y los scripts lo cargan desde `~/sige-cepa/backend`.
+
+Comprobación (cualquiera de los dos caminos):
+```bash
+.venv/bin/python -c "import app.main" && .venv/bin/alembic heads    # 1650 (head)
 ```
 
 ---
