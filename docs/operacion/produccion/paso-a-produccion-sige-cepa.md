@@ -5,7 +5,7 @@
 |---|---|
 | Versión del documento | 1.0 (borrador) |
 | Fecha | Noviembre 2026 |
-| Versión a desplegar | `main` 878eed8, migración de BD 1580 (es la versión que está hoy en QA) |
+| Versión a desplegar | Etiqueta `cab-2026-12-09` en `main`, migración de BD 1650. Su código es el de 6c62664, la versión que está hoy en QA (desplegada el 04-12-2026); después solo cambió la documentación |
 | Complementa a | *Manual de Instalación SIGE-CEPA* (los pasos técnicos detallados están en ese documento) |
 
 > Los datos marcados **[PENDIENTE: …]** los tiene que entregar DTI o el CEPA antes de presentar en CAB.
@@ -84,7 +84,7 @@ En PROD la clave del esquema no se entrega al proveedor. La define el DBA al eje
 | 6 | SIGE registrado como Service Provider SAML en `idprovider.utalca.cl`, con la URL ACS de PROD | DTI | **[PENDIENTE]** |
 | 7 | Credenciales de SALUTEM productivo | CEPA / SALUTEM | **[PENDIENTE]** |
 | 8 | Relay SMTP y cuenta remitente (`cepa-alertas@utalca.cl` o la que se defina) | DTI | **[PENDIENTE]** |
-| 9 | Paquete de la versión `sige-cepa-878eed8.tar.gz`, con su checksum SHA-256 | Kreante | Se entrega con la aprobación del CAB |
+| 9 | Paquete de la versión `sige-cepa-cab-2026-12-09.tar.gz`, con su checksum SHA-256 | Kreante | Se entrega con la aprobación del CAB |
 | 10 | Lista de usuarios iniciales y sus roles (Coordinación, Administrativo, Médico, Psicólogo, etc.) | CEPA | **[PENDIENTE]** |
 
 ---
@@ -135,7 +135,7 @@ Seguir el *Manual de Instalación*, secciones 3 y 4: nginx, uv, Python 3.12, Ora
 ### 1.2 Código
 1. Copiar el paquete al servidor y comprobar su checksum:
    ```bash
-   sha256sum sige-cepa-878eed8.tar.gz   # debe coincidir con el entregado por Kreante
+   sha256sum sige-cepa-cab-2026-12-09.tar.gz   # debe coincidir con el entregado por Kreante
    ```
 2. Descomprimirlo e instalar las dependencias (manual, sección 5).
 3. Copiar el frontend a `/var/www/sige-cepa`.
@@ -171,8 +171,8 @@ Seguir el manual, sección 7: certificados en `/etc/nginx/ssl/`, sitio `sige-cep
 | Orden | Archivo | Qué hace |
 |---|---|---|
 | 1 | `ops/produccion/sql/00_usuario_y_permisos.sql` | Crea el usuario `UTCEPA01` y le da `CREATE SESSION`, `CREATE TABLE`, `CREATE SEQUENCE` y `CREATE TRIGGER`. Pide la clave al ejecutarse. El DBA ajusta los tablespaces a su estándar. |
-| 2 | `ops/produccion/sql/01_estructura.sql` | Crea las 52 tablas de la aplicación y `alembic_version`, con sus índices, claves foráneas y el trigger que impide modificar la bitácora de auditoría (`trg_audit_log_inmutable`). Todos los objetos van como `UTCEPA01.OBJETO`. |
-| 3 | `ops/produccion/sql/02_datos_base.sql` | Inserta los catálogos que el sistema necesita: festivos, tramos GAF, configuración de alertas, fármacos de canasta y externalizados, y el registro de control de la sincronización con SALUTEM. Deja la versión de la base en `1580` y hace `COMMIT`. |
+| 2 | `ops/produccion/sql/01_estructura.sql` | Crea las 56 tablas de la aplicación y `alembic_version` (57 en total), con sus 63 índices, 31 claves foráneas y el trigger que impide modificar la bitácora de auditoría (`trg_audit_log_inmutable`). No crea secuencias: las claves primarias son columnas `IDENTITY`. Todos los objetos van como `UTCEPA01.OBJETO`. |
+| 3 | `ops/produccion/sql/02_datos_base.sql` | Inserta los catálogos que el sistema necesita: festivos, tramos GAF, configuración de alertas, fármacos de canasta y externalizados, y el registro de control de la sincronización con SALUTEM. Deja la versión de la base en `1650` y hace `COMMIT`. |
 
 ```sql
 -- conectado como SYSTEM
@@ -198,12 +198,12 @@ Los scripts no se escriben a mano: se generan desde las mismas migraciones que s
 3. Carga inicial desde SALUTEM (manual, 8.5): `backfill`, luego `vincular --todo` y luego `estado`. Esto trae personas, citas y el catálogo de convenios.
 
 ### 2.3 Verificación del esquema
-- `alembic current` = `1580 (head)`.
-- El DBA confirma que en el esquema PROD hay 53 tablas (las 52 de la aplicación más `alembic_version`) y el trigger `TRG_AUDIT_LOG_INMUTABLE` en estado `ENABLED`:
+- `alembic current` = `1650 (head)`.
+- El DBA confirma que en el esquema PROD hay 57 tablas (las 56 de la aplicación más `alembic_version`) y el trigger `TRG_AUDIT_LOG_INMUTABLE` en estado `ENABLED`:
   ```sql
-  SELECT COUNT(*) FROM all_tables WHERE owner = 'UTCEPA01';            -- 53
+  SELECT COUNT(*) FROM all_tables WHERE owner = 'UTCEPA01';            -- 57
   SELECT status FROM all_triggers WHERE owner = 'UTCEPA01';             -- ENABLED
-  SELECT version_num FROM UTCEPA01.alembic_version;                    -- 1580
+  SELECT version_num FROM UTCEPA01.alembic_version;                    -- 1650
   ```
 
 ---

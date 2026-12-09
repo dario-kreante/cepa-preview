@@ -6,7 +6,7 @@
 |---|---|
 | Versión del documento | 1.0 (borrador) |
 | Fecha | Noviembre 2026 |
-| Versión del sistema | `main` 878eed8 (migración de BD 1580) |
+| Versión del sistema | Etiqueta `cab-2026-12-09` en `main` (el código es el de 6c62664, desplegado en QA el 04-12-2026), migración de BD 1650 |
 | Clasificación | Uso interno |
 | Elaborado por | Kreante |
 
@@ -308,13 +308,13 @@ El frontend se compila con `VITE_API_BASE_URL` vacío. Así llama a la API por l
 ### 8.1 Crear o actualizar el esquema
 En la instalación inicial de PROD, el DBA crea el esquema con los scripts de `ops/produccion/sql/` (ver el documento *Paso a producción*, punto 2.1), y este comando solo confirma la versión. En dev, QA y en las actualizaciones futuras de PROD se usa `alembic upgrade head`.
 
-Las migraciones crean el esquema completo: 52 tablas, más los datos iniciales que necesita el sistema (tramos GAF, plazos y festivos de las alertas, catálogos de fármacos). Los convenios no se cargan aquí: son un espejo del catálogo de SALUTEM y llegan con la sincronización.
+Las migraciones crean el esquema completo: 56 tablas de la aplicación (más `alembic_version`), más los datos iniciales que necesita el sistema (tramos GAF, plazos y festivos de las alertas, catálogos de fármacos). Los convenios no se cargan aquí: son un espejo del catálogo de SALUTEM y llegan con la sincronización.
 ```bash
 cd ~/sige-cepa/backend
 export LD_LIBRARY_PATH=$HOME/opt/instantclient_19_26
 export TNS_ADMIN=$HOME/opt/tns
 .venv/bin/alembic upgrade head
-.venv/bin/alembic current      # debe mostrar 1580 (head)
+.venv/bin/alembic current      # debe mostrar 1650 (head)
 ```
 
 ### 8.2 Crear el primer usuario administrador
@@ -386,7 +386,7 @@ tail -f ~/sige-cepa/logs/salutem-sync.log ~/sige-cepa/logs/alertas-job.log
 | Python 3.12 | `uv python list` muestra 3.12 instalado |
 | Instant Client | `~/opt/instantclient_19_26` existe y `tnsnames.ora` tiene el alias PROD |
 | Archivo .env | Existe, permisos 600, `ENTORNO=prod` |
-| Migraciones | `alembic current` muestra `1580 (head)` |
+| Migraciones | `alembic current` muestra `1650 (head)` |
 | API | `systemctl status sige-cepa-api` en `active (running)` y `/health` responde 200 |
 | nginx | `nginx -t` OK, sitio `sige-cepa` habilitado |
 | HTTPS | El dominio responde por HTTPS con certificado válido y HTTP redirige a HTTPS |

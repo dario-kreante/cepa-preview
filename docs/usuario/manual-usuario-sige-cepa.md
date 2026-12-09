@@ -5,7 +5,7 @@
 |---|---|
 | Versión del documento | 1.0 (borrador) |
 | Fecha | Noviembre 2026 |
-| Versión del sistema | `main` 878eed8 |
+| Versión del sistema | Etiqueta `cab-2026-12-09` en `main` (código de 6c62664) |
 | Destinatarios | Equipo del CEPA: Coordinación, Administrativo, Auditor |
 
 ---
