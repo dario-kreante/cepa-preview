@@ -6,7 +6,7 @@
 |---|---|
 | Versión del documento | 1.1 |
 | Fecha | Diciembre 2026 |
-| Versión del sistema | Etiqueta `cab-2026-12-09` en `main` (el código es el de 6c62664, desplegado en QA el 04-12-2026), migración de BD 1650 |
+| Versión del sistema | Etiqueta `cab-2026-12-09` en `main` (el código es el de d7d6557, desplegado en QA el 09-12-2026), migración de BD 1650 |
 | Clasificación | Uso interno |
 | Elaborado por | Kreante |
 

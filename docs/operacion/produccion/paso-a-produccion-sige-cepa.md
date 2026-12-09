@@ -5,7 +5,7 @@
 |---|---|
 | Versión del documento | 1.0 (borrador) |
 | Fecha | Noviembre 2026 |
-| Versión a desplegar | Etiqueta `cab-2026-12-09` en `main`, migración de BD 1650. Su código es el de 6c62664, la versión que está hoy en QA (desplegada el 04-12-2026); después solo cambió la documentación |
+| Versión a desplegar | Etiqueta `cab-2026-12-09` en `main`, migración de BD 1650. Su código es el de d7d6557, la versión que está hoy en QA (desplegada el 09-12-2026), que agrega el cierre de casos EPT; después solo cambió la documentación |
 | Complementa a | *Manual de Instalación SIGE-CEPA* (los pasos técnicos detallados están en ese documento) |
 
 > Los datos marcados **[PENDIENTE: …]** los tiene que entregar DTI o el CEPA antes de presentar en CAB.
