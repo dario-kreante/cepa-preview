@@ -247,6 +247,14 @@ export const GUIAS: Guia[] = [
           "Los plazos propuestos se pueden ajustar a mano antes de guardar.",
         ],
       },
+      {
+        titulo: "Cerrar o reabrir un caso EPT",
+        pasos: [
+          "Abre el caso y presiona «Cerrar caso» junto al estado; confirma en el aviso.",
+          "Un caso cerrado sale de los casos activos y sus alertas de plazo quedan resueltas. Sus datos se conservan.",
+          "Si hace falta, «Reabrir caso» lo devuelve a abierto y vuelve a vigilar sus plazos.",
+        ],
+      },
     ],
     etiquetas: [
       { texto: "En plazo", tono: "info", significado: "Aún hay tiempo." },

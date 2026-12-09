@@ -209,6 +209,9 @@ def actualizar_caso_ept(db: Session, caso: CasoEpt, data: CasoEptUpdate) -> Caso
     # si se cambia corresponde_ept a False, actualizar estado
     if data.corresponde_ept is False:
         caso.estado = EstadoEpt.NO_CORRESPONDE.value
+    # QA 09-12: un caso cerrado (o que no corresponde) ya no tiene plazos que vigilar.
+    if caso.estado != EstadoEpt.ABIERTO.value:
+        resolver_alertas_caso_ept(db, caso)
     # Solo si cambió el portal o la región: un PATCH de otra cosa no crea plazos ni alertas
     # de portal en casos antiguos.
     if caso.aplica_portal_efectivo != aplica_portal_antes or caso.region_trabajador != region_antes:
@@ -300,6 +303,14 @@ def eliminar_caso_ept(db: Session, caso: CasoEpt) -> None:
     Las alertas abiertas de sus plazos (caso_tipo 'ept', caso_id = plazo_ept.id) quedan
     resueltas: ya no hay plazo que vigilar.
     """
+    resolver_alertas_caso_ept(db, caso)
+    db.delete(caso)
+    db.flush()
+
+
+def resolver_alertas_caso_ept(db: Session, caso: CasoEpt) -> None:
+    """Deja resueltas las alertas abiertas del caso: plazo de insumos (caso_tipo
+    'caso_ept') y plazos del informe y del portal ISL (caso_tipo 'ept', id del plazo)."""
     casos = [("caso_ept", caso.id)]  # plazo de insumos (D10)
     if caso.plazo is not None:
         casos.append(("ept", caso.plazo.id))
@@ -314,8 +325,6 @@ def eliminar_caso_ept(db: Session, caso: CasoEpt) -> None:
         for alerta in abiertas:
             alerta.estado = EstadoAlerta.RESUELTA.value
             alerta.resuelta_en = datetime.now(timezone.utc)
-    db.delete(caso)
-    db.flush()
 
 
 def obtener_caso_ept_o_404(db: Session, caso_id: int) -> CasoEpt:

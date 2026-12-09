@@ -236,6 +236,8 @@ Aquí se gestionan las Evaluaciones de Puesto de Trabajo: proceso, plazos y cont
 
 ![Caso EPT abierto con sus datos y el proceso EPT.](img/09b-ept-caso.jpg)
 
+**Cerrar o reabrir un caso EPT:** en el caso, presiona **«Cerrar caso»** junto al estado y confirma. Registrar la fecha de envío o la entrega al ISL no lo cierra por sí solo. Un caso cerrado sale de los casos activos y sus alertas de plazo quedan resueltas; sus datos se conservan. Con **«Reabrir caso»** vuelve a abierto.
+
 **Plazos EPT**
 - El plazo del informe EPT es la fecha de ingreso más 15 días corridos. El del portal ISL es la fecha de ingreso más 19 días.
 - Si ese día cae en sábado, domingo o feriado, el plazo se adelanta al día hábil anterior.

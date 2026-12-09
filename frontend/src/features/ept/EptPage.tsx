@@ -22,6 +22,8 @@ import {
   AlertCircle,
   Pencil,
   Trash2,
+  Lock,
+  LockOpen,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Card } from "@/components/ui/card";
@@ -41,7 +43,7 @@ import { useAuth } from "@/lib/auth/AuthContext";
 import { puedeEscribirEpt, type Rol } from "@/lib/rbac";
 import { AlertasPendientesModulo } from "@/features/alertas/AlertasPendientesModulo";
 import { useBuscarPacientes, useVista360 } from "@/features/ingresos/hooks";
-import { useCaso, useCasosPorPaciente, useEliminarCaso } from "./hooks";
+import { useActualizarCaso, useCaso, useCasosPorPaciente, useEliminarCaso } from "./hooks";
 import { NuevoCasoEptDialog, type IngresoOpcion } from "./NuevoCasoEptDialog";
 import { ProcesoEptPanel } from "./ProcesoEptPanel";
 import { PlazosEptPanel } from "./PlazosEptPanel";
@@ -98,9 +100,10 @@ interface CasoDetailProps {
   canWrite: boolean;
   onEdit: () => void;
   onDelete: () => void;
+  onCambiarEstado: () => void;
 }
 
-function CasoDetail({ caso, canWrite, onEdit, onDelete }: CasoDetailProps) {
+function CasoDetail({ caso, canWrite, onEdit, onDelete, onCambiarEstado }: CasoDetailProps) {
   return (
     <Card className="p-5 space-y-4">
       {/* Header row */}
@@ -118,6 +121,27 @@ function CasoDetail({ caso, canWrite, onEdit, onDelete }: CasoDetailProps) {
           <Badge variant={estadoVariant(caso.estado)}>
             {ESTADO_EPT_LABELS[caso.estado]}
           </Badge>
+          {canWrite && caso.estado !== "no_corresponde" && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7 text-[11.5px] px-2"
+              data-testid="btn-cambiar-estado-caso"
+              onClick={onCambiarEstado}
+            >
+              {caso.estado === "cerrado" ? (
+                <>
+                  <LockOpen className="size-3 mr-1" />
+                  Reabrir caso
+                </>
+              ) : (
+                <>
+                  <Lock className="size-3 mr-1" />
+                  Cerrar caso
+                </>
+              )}
+            </Button>
+          )}
           {canWrite && (
             <Button
               size="sm"
@@ -288,6 +312,67 @@ function EliminarCasoDialog({ caso, open, onOpenChange, onDeleted }: EliminarCas
   );
 }
 
+// ── Cerrar / reabrir caso (QA 09-12) ─────────────────────────────────────────
+
+interface CambiarEstadoCasoDialogProps {
+  caso: CasoEptRead;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+function CambiarEstadoCasoDialog({ caso, open, onOpenChange }: CambiarEstadoCasoDialogProps) {
+  const actualizar = useActualizarCaso();
+  const cerrar = caso.estado !== "cerrado";
+
+  async function handleConfirmar() {
+    try {
+      await actualizar.mutateAsync({
+        casoId: caso.id,
+        body: { estado: cerrar ? "cerrado" : "abierto" },
+      });
+      toast.success(`Caso EPT N° ${caso.id} ${cerrar ? "cerrado" : "reabierto"}`);
+      onOpenChange(false);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "No se pudo cambiar el estado del caso");
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>
+            {cerrar ? "¿Cerrar" : "¿Reabrir"} el caso EPT N° {caso.id}?
+          </DialogTitle>
+          <DialogDescription>
+            {cerrar
+              ? "El caso sale de los casos activos y sus alertas de plazo quedan resueltas. Sus datos se conservan y se puede reabrir más adelante."
+              : "El caso vuelve a los casos activos y, si tiene plazos pendientes, vuelve a generar alertas."}
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter className="pt-2">
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => onOpenChange(false)}
+            disabled={actualizar.isPending}
+          >
+            Cancelar
+          </Button>
+          <Button
+            type="button"
+            onClick={handleConfirmar}
+            disabled={actualizar.isPending}
+            data-testid="btn-confirmar-estado-caso"
+          >
+            {actualizar.isPending ? "Guardando…" : cerrar ? "Cerrar caso" : "Reabrir caso"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 // ── Loaded caso panel ────────────────────────────────────────────────────────
 
 interface CasoPanelProps {
@@ -301,6 +386,7 @@ function CasoPanel({ casoId, canWrite, onCasoUpdated, onCasoDeleted }: CasoPanel
   const { data: caso, isLoading, isError, error } = useCaso(casoId);
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [estadoOpen, setEstadoOpen] = useState(false);
 
   if (isLoading) {
     return (
@@ -357,6 +443,7 @@ function CasoPanel({ casoId, canWrite, onCasoUpdated, onCasoDeleted }: CasoPanel
         canWrite={canWrite}
         onEdit={() => setEditOpen(true)}
         onDelete={() => setDeleteOpen(true)}
+        onCambiarEstado={() => setEstadoOpen(true)}
       />
       <SeguimientoEptPanel caso={caso} canWrite={canWrite} />
       <ProcesoEptPanel casoId={casoId} canWrite={canWrite} />
@@ -375,6 +462,9 @@ function CasoPanel({ casoId, canWrite, onCasoUpdated, onCasoDeleted }: CasoPanel
           factorRiesgoAnterior={factorVigente ? undefined : caso.factor_riesgo}
           casoId={caso.id}
         />
+      )}
+      {canWrite && (
+        <CambiarEstadoCasoDialog caso={caso} open={estadoOpen} onOpenChange={setEstadoOpen} />
       )}
       {canWrite && (
         <EliminarCasoDialog
