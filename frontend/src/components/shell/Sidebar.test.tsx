@@ -83,3 +83,13 @@ describe("Sidebar · ayuda y configuración", () => {
     );
   });
 });
+
+describe("Sidebar · funciones ocultas (QA 10-12)", () => {
+  it("Coordinación no ve Lectura de PDF, Formularios dinámicos ni Ventanas de proceso", () => {
+    renderSidebar();
+    expect(screen.getByRole("link", { name: /Reportería/i })).toBeInTheDocument();
+    for (const nombre of [/Lectura de PDF/i, /Formularios dinámicos/i, /Ventanas de proceso/i]) {
+      expect(screen.queryByRole("link", { name: nombre })).not.toBeInTheDocument();
+    }
+  });
+});

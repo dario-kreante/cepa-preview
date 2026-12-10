@@ -127,6 +127,17 @@ export const NAV: NavSection[] = [
 ];
 
 /** Items de `items` visibles para `rol` (RBAC de menú). Sin rol, solo los no restringidos. */
+/**
+ * Funciones ocultas por ahora (QA 10-12): están a medio conectar y confundían en las
+ * pruebas. Sus pantallas y la API siguen en el código; el router no las monta. Para
+ * volver a mostrarlas, quitarlas de aquí y reponer sus rutas en router.tsx.
+ */
+export const RUTAS_OCULTAS: ReadonlySet<string> = new Set([
+  "/lectura-pdf",
+  "/config-formularios",
+  "/ventanas-proceso",
+]);
+
 export function itemsVisibles(
   items: NavItem[],
   rol: Rol | null | undefined,
@@ -134,6 +145,7 @@ export function itemsVisibles(
 ): NavItem[] {
   return items.filter(
     (item) =>
+      !RUTAS_OCULTAS.has(item.to) &&
       (!item.roles || tieneRol(rol, ...item.roles)) &&
       (!item.soloAuditoria || puedeVerAuditoria(rol, accesoAuditoria)),
   );

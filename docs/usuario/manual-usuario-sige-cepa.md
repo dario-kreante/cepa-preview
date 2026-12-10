@@ -35,7 +35,7 @@ Cada cuenta tiene un perfil, y el perfil decide qué puede ver y modificar.
 
 | Perfil | Qué puede hacer |
 |---|---|
-| Coordinación | Ver y registrar en todos los módulos clínicos. Administra usuarios, formularios y umbrales de alerta. Reabre casos cerrados. En Seguimiento EPT solo consulta. |
+| Coordinación | Ver y registrar en todos los módulos clínicos. Administra usuarios, convenios, profesionales y umbrales de alerta. Reabre casos cerrados. En Seguimiento EPT solo consulta. |
 | Administrativo | Ver y registrar en los módulos clínicos. Es el único perfil que registra en Seguimiento EPT y que corrige folios. Entra a Auditoría solo si tiene el permiso «Acceso a Auditoría». |
 | Auditor | Solo consulta. Tiene acceso al módulo Auditoría. |
 | Superadmin | Tiene todos los permisos de los demás perfiles. |
@@ -332,13 +332,7 @@ Muestra en una sola vista el caso completo de un paciente y entrega reportes par
 
 ## 14. Lectura de PDF
 
-Sube un PDF para detectar sus campos y revisarlos contra un formulario.
-
-1. Presiona **«Subir PDF»**. El archivo puede pesar hasta 10 MB.
-2. Revisa y corrige los **«Campos detectados»**. Puedes agregar o quitar campos.
-3. Escribe el formulario destino y presiona **«Confirmar»**.
-
-> Se detectan las líneas con formato «Clave: Valor». Si el PDF es una imagen escaneada, completa los campos a mano. «Confirmar» valida los campos, pero no registra datos en la ficha del paciente.
+No está disponible en esta versión. Se habilitará cuando la carga desde PDF quede conectada con las fichas.
 
 ---
 
@@ -367,15 +361,7 @@ Los convenios se crean en SALUTEM. Para traer uno nuevo de inmediato, presiona *
 2. Presiona **«Guardar umbrales»**. El cambio se aplica en la siguiente generación diaria de alertas, a las 07:00.
 3. Para agregar un festivo, ve a **«Festivos»**, indica la fecha y la descripción, y presiona **«Agregar festivo»**. Los festivos también se descuentan en Pacientes por citar.
 
-### 15.5 Formularios dinámicos
-1. Escribe la clave del formulario y presiona **«Cargar»**.
-2. Presiona **«Editar como nuevo borrador»** y ajusta los campos.
-3. Presiona **«Guardar borrador»** y luego **«Publicar borrador»**. Los campos con candado son del sistema y no se pueden quitar.
-
-### 15.6 Ventanas de proceso
-1. Elige el **«Proceso»**.
-2. Escribe las columnas visibles, separadas por coma, y si quieres el orden por defecto.
-3. Presiona **«Crear»**.
+> Formularios dinámicos y Ventanas de proceso no están disponibles en esta versión.
 
 ---
 

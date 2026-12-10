@@ -19,12 +19,9 @@ import { DashboardPage } from "@/features/dashboard/DashboardPage";
 import { ReportesPage } from "@/features/reportes/ReportesPage";
 import { ReporteIngresosPage } from "@/features/reporte-ingresos/ReporteIngresosPage";
 import { UsuariosPage } from "@/features/usuarios/UsuariosPage";
-import { ConfigFormulariosPage } from "@/features/config-formularios/ConfigFormulariosPage";
-import { VentanasProcesoPage } from "@/features/ventanas-proceso/VentanasProcesoPage";
 import { ProfesionalesPage } from "@/features/profesionales/ProfesionalesPage";
 import { ConveniosPage } from "@/features/convenios/ConveniosPage";
 import { ConfigAlertasPage } from "@/features/config-alertas/ConfigAlertasPage";
-import { PdfExtractPage } from "@/features/pdf-extract/PdfExtractPage";
 import { AyudaPage } from "@/features/ayuda/AyudaPage";
 import { ConfiguracionPage } from "@/features/configuracion/ConfiguracionPage";
 
@@ -60,12 +57,10 @@ export function AppRoutes() {
           <Route path="/reportes" element={<ReportesPage />} />
           <Route path="/reportes/ingresos" element={<ReporteIngresosPage />} />
           <Route path="/usuarios" element={<UsuariosPage />} />
-          <Route path="/config-formularios" element={<ConfigFormulariosPage />} />
-          <Route path="/ventanas-proceso" element={<VentanasProcesoPage />} />
           <Route path="/profesionales" element={<ProfesionalesPage />} />
           <Route path="/convenios" element={<ConveniosPage />} />
           <Route path="/config-alertas" element={<ConfigAlertasPage />} />
-          <Route path="/lectura-pdf" element={<PdfExtractPage />} />
+          {/* /lectura-pdf, /config-formularios y /ventanas-proceso: ocultas (RUTAS_OCULTAS en nav.ts) */}
           <Route path="/configuracion" element={<ConfiguracionPage />} />
           <Route path="/ayuda" element={<AyudaPage />} />
         </Route>
