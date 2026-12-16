@@ -32,7 +32,7 @@ Los scripts que llama el crontab (`run-salutem-sync.sh`, `run-alertas.sh`) viene
 | `backend.env` | `JWT_SECRET` | Infraestructura: se genera en el servidor con `openssl rand -hex 32` |
 | `backend.env` | `SAML_IDP_CERT`: certificado público de `idprovider.utalca.cl`, en una línea (solo el base64, sin `BEGIN`/`END`) | DTI |
 | `backend.env` | `SMTP_HOST`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM_ADDR` (usuario y clave vacíos si el relay no pide autenticación) | DTI |
-| `backend.env` | `SALUTEM_BASE_URL`, `SALUTEM_EMPRESA`, `SALUTEM_API_KEY` de producción | CEPA / SALUTEM |
+| `backend.env` | `SALUTEM_API_KEY` de producción (la URL y la empresa 96 ya vienen escritas) | CEPA / SALUTEM (enviada a DTI el 14-12-2026) |
 | `backend.env` | `CITAS_SALUTEM_DESDE` y `SALUTEM_BORRADORES_DESDE` (fechas AAAA-MM-DD; la de borradores puede quedar vacía) | CEPA |
 | `cron/crontab-segicepa.txt` | Minuto y hora de la sincronización fría, cuando SALUTEM productivo responda | CEPA / SALUTEM (lo define Kreante con ese dato) |
 
