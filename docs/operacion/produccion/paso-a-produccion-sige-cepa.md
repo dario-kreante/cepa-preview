@@ -3,9 +3,9 @@
 
 | | |
 |---|---|
-| Versión del documento | 1.0 (borrador) |
-| Fecha | Noviembre 2026 |
-| Versión a desplegar | Etiqueta `cab-2026-12-09` en `main`, migración de BD 1650. Su código es el de main con el PR #98, la versión que está hoy en QA (desplegada el 10-12-2026): agrega el cierre de casos EPT y oculta Lectura de PDF, Formularios dinámicos y Ventanas de proceso; después solo cambió la documentación |
+| Versión del documento | 1.1 (borrador) |
+| Fecha | Diciembre 2026 (actualizado el 16-12-2026) |
+| Versión a desplegar | **[PENDIENTE: etiqueta nueva en `main`, se crea al validar en QA]**, migración de BD 1650 (sin cambios de esquema). Es la versión del CAB (`cab-2026-12-09`: cierre de casos EPT; Lectura de PDF, Formularios dinámicos y Ventanas de proceso ocultos) más la carga inicial de pacientes desde SALUTEM sin los pacientes de prueba (punto 2.2, acordado con el CEPA el 16-12-2026) |
 | Complementa a | *Manual de Instalación SIGE-CEPA* (los pasos técnicos detallados están en ese documento) |
 
 > Los datos marcados **[PENDIENTE: …]** los tiene que entregar DTI o el CEPA antes de presentar en CAB.
@@ -190,12 +190,31 @@ uv run python ../ops/produccion/generar_sql.py --esquema <ESQUEMA>
 
 Los scripts no se escriben a mano: se generan desde las mismas migraciones que se aplicaron en QA (`alembic upgrade head --sql`), así que la estructura es la misma que se probó. La aplicación no usa objetos de otros esquemas, por lo que no hace falta ningún grant adicional.
 
-**[PENDIENTE: confirmar con el CEPA que no hay que migrar ningún dato de QA a PROD. Si hubiera, por ejemplo usuarios o casos reales ingresados durante QA, el DBA exporta solo esas tablas y se documenta aparte.]**
+**No se migra ningún dato de QA a PROD (confirmado con el CEPA el 16-12-2026).** PROD parte en cero: los scripts solo crean la estructura y los catálogos, sin pacientes, ingresos ni usuarios, así que no hay tablas que truncar. Los pacientes entran directo desde SALUTEM en el punto 2.2, sin los pacientes de prueba, para que no cuenten en los indicadores.
 
 ### 2.2 Datos iniciales
 1. Crear el primer usuario de Coordinación (manual, 8.2).
 2. Ese usuario crea las cuentas de la lista entregada por el CEPA (requisito 10).
-3. Carga inicial desde SALUTEM (manual, 8.5): `backfill`, luego `vincular --todo` y luego `estado`. Esto trae personas, citas y el catálogo de convenios.
+3. Carga inicial desde SALUTEM (manual, 8.5). Los comandos se corren a mano, en este orden, **antes de instalar el crontab** (punto 3.0):
+
+    | # | Comando | Qué hace |
+    |---|---|---|
+    | a | Revisar el `.env` | `SALUTEM_SYNC_HABILITADO=true`, `SALUTEM_EXCLUIR_SIN_IDENTIFICACION=true` y `SALUTEM_BORRADORES_DESDE` **vacía**. |
+    | b | `run-salutem-sync.sh backfill` | Trae las citas y atenciones de SALUTEM. Las de los pacientes de prueba (personas «SIN IDENTIFICACION») no se copian. |
+    | c | `run-salutem-sync.sh pacientes --desde <FECHA> --simular` | Copia todas las personas de SALUTEM creadas desde `<FECHA>` y **solo cuenta** cuántos pacientes entrarían. No crea nada. El resultado se informa al CEPA antes de seguir. |
+    | d | `run-salutem-sync.sh pacientes --desde <FECHA>` | Crea los pacientes (detalle abajo). Si se corta, se vuelve a lanzar y sigue donde quedó. |
+    | e | Editar el `.env`: `SALUTEM_BORRADORES_DESDE=<fecha de hoy>` y reiniciar el servicio | Desde ese día, cada paciente nuevo en SALUTEM entra solo al SIGE. |
+    | f | `run-salutem-sync.sh vincular --todo` y `run-salutem-sync.sh estado` | Vincula las atenciones con los pacientes y muestra el estado. |
+
+    `<FECHA>`: **[PENDIENTE: primer día de uso de SALUTEM en el CEPA, p. ej. `2021-01-01` (CEPA)]**.
+
+    Reglas de la carga (acordadas con el CEPA el 16-12-2026):
+    - **Pacientes de prueba:** las personas «SIN IDENTIFICACION» de SALUTEM (identificación `sin_id_<n>`) no entran. Los pacientes reales traen RUT, RUT provisorio o pasaporte.
+    - **Pacientes con actividad en los últimos 2 meses** (atención, cita agendada o persona creada en ese plazo): entran **pendientes de folio**, con la alerta de siempre, para que el CEPA les asigne folio.
+    - **Pacientes sin actividad en 2 meses o más:** entran como **históricos**, sin ingreso abierto y sin alerta. Si vuelven a tener una cita o una atención en SALUTEM, el sistema los pasa a pendientes de folio con su alerta.
+    - **Pacientes nuevos** (después de la carga): entran solos, pendientes de folio, al crearlos en SALUTEM.
+
+    Resultado esperado en el log: `Carga de pacientes: N días de personas copiados; X pendientes de folio, Y históricos, Z SIN IDENTIFICACION excluidas`. Verificación en la base: ningún paciente cuya persona de SALUTEM sea «SIN IDENTIFICACION».
 
 ### 2.3 Verificación del esquema
 - `alembic current` = `1650 (head)`.

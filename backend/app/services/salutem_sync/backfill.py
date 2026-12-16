@@ -13,6 +13,7 @@ from datetime import date, datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.config import get_settings
 from app.integrations.salutem.models import TipoFechaCita
 from app.integrations.salutem.protocol import SalutemClientProtocol
 from app.models.salutem_copia import SalutemAtencion, SalutemPersona
@@ -25,6 +26,7 @@ from app.services.salutem_sync.barrido import (
     es_error_de_registro,
     traer_atencion,
 )
+from app.services.salutem_sync.filtro import persona_sin_identificacion
 from app.services.salutem_sync.ritmo import Ritmo
 from app.services.salutem_sync.tipos import Contadores, Resultado
 
@@ -168,6 +170,9 @@ def _verificar_completitud(
 ) -> None:
     """Pide la historia de cada persona y trae las atenciones que la copia no tiene."""
     personas = db.scalars(select(SalutemPersona.salutem_id).order_by(SalutemPersona.salutem_id)).all()
+    if get_settings().salutem_excluir_sin_identificacion:
+        # Los pacientes de prueba no tienen atenciones en la copia: no se piden.
+        personas = [p for p in personas if not persona_sin_identificacion(db, p)]
     # Se compara contra el rango recorrido y no contra el primer día con citas: si el
     # rango no tenía ninguna (visto en QA), igual hay que avisar de la historia anterior.
     limite = resultado.primer_dia_barrido

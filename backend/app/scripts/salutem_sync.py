@@ -4,6 +4,7 @@ Uso (desde backend/):
     .venv/bin/python -m app.scripts.salutem_sync caliente | tibia | fria
     .venv/bin/python -m app.scripts.salutem_sync backfill [--desde AAAA-MM-DD] [--dias-futuro N] [--sin-verificar]
     .venv/bin/python -m app.scripts.salutem_sync vincular [--todo]
+    .venv/bin/python -m app.scripts.salutem_sync pacientes --desde AAAA-MM-DD [--meses N] [--simular]
     .venv/bin/python -m app.scripts.salutem_sync estado
 """
 
@@ -21,6 +22,7 @@ from app.services.salutem_sync.filtro import envolver_si_corresponde
 from app.db.session import SessionLocal
 from app.integrations.salutem.client import get_salutem_client
 from app.services.salutem_sync.backfill import DIAS_FUTURO
+from app.services.salutem_sync.carga_pacientes import MESES_HISTORICO
 from app.services.salutem_sync.estado import estado_sync
 from app.services.salutem_sync.orquestador import MANUALES, OMITIDO, Opciones, correr
 from app.services.salutem_sync.ritmo import Ritmo
@@ -48,6 +50,20 @@ def construir_parser() -> argparse.ArgumentParser:
         type=int,
         default=5,
         help="Minutos a esperar si otro proceso del sync tiene el lease (5; 0 = no esperar)",
+    )
+    pacientes = modos.add_parser(
+        "pacientes", help="Carga inicial de pacientes desde SALUTEM (paso a producción)"
+    )
+    pacientes.add_argument(
+        "--desde", type=date.fromisoformat, required=True,
+        help="Primer día de creación de personas a copiar (AAAA-MM-DD)",
+    )
+    pacientes.add_argument(
+        "--meses", type=int, default=MESES_HISTORICO,
+        help="Sin actividad en estos meses, el paciente entra como histórico (2)",
+    )
+    pacientes.add_argument(
+        "--simular", action="store_true", help="Solo contar: no crea pacientes"
     )
     modos.add_parser("estado", help="Mostrar el estado del sync")
     return parser
@@ -148,6 +164,8 @@ def _correr(args: argparse.Namespace, db, settings) -> int:
             dias_futuro=getattr(args, "dias_futuro", DIAS_FUTURO),
             dias_vacios_para_parar=settings.salutem_backfill_dias_vacios,
             vincular_todo=getattr(args, "todo", False),
+            meses_historico=getattr(args, "meses", MESES_HISTORICO),
+            simular=getattr(args, "simular", False),
         ),
     )
 

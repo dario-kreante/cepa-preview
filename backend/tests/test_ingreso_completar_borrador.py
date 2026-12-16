@@ -155,3 +155,12 @@ def test_vincular_tras_completar_une_las_fichas_de_salutem(as_admin, db_session)
 
     assert r.fichas_nuevas == 1
     assert len(db_session.scalars(select(FichaClinica)).all()) == 1
+
+
+def test_historico_de_la_carga_inicial_se_puede_ingresar(as_admin, db_session):
+    """Un histórico (carga inicial desde SALUTEM, 16-12-2026) que vuelve se ingresa directo."""
+    p = _borrador(db_session, estado=Estado.HISTORICO.value)
+    r = as_admin.post("/api/v1/ingresos", json=_payload(paciente_id=p.id))
+    assert r.status_code == 201, r.text
+    db_session.expire_all()
+    assert db_session.get(Paciente, p.id).estado_registro == Estado.COMPLETO.value

@@ -18,6 +18,7 @@ Diseño: `docs/superpowers/specs/2026-09-16-salutem-sync-fase1-design.md`.
 | `SALUTEM_SYNC_LLAMADAS_POR_SEG` | `2` | ajustar con el límite que confirme FabricApp |
 | `SALUTEM_BACKFILL_DIAS_VACIOS` | `365` | |
 | `SALUTEM_SYNC_LOG` | `/home/segicepa/sige-cepa/logs/salutem-sync.log` | rota a 5 × 10 MB; un archivo por modo, ver abajo |
+| `SALUTEM_EXCLUIR_SIN_IDENTIFICACION` | PROD: `true` · QA: `false` | `true` = las personas «SIN IDENTIFICACION» (pacientes de prueba del CEPA) no se copian ni reciben paciente (16-12-2026) |
 | `SALUTEM_ESPECIALIDADES_CONTROL` | (sin definir: usa el valor por defecto) | especialidades cuya atención "Atendido" crea un control médico, separadas por coma; por defecto las categorías médicas/psiquiátricas (QA-002, 22-10-2026): `Médico/a,Médico/a AT,Primera consulta médica AT,Primera consulta médica EP,Psiquiatría,Evaluación médica,Evaluación médica AT,Evaluación médica EP,Evaluación médica PIPT,Evaluación psiquiátrica,Consultoría Psiquiátrica`. Se compara sin tildes ni mayúsculas. Si el `.env` la define, manda sobre el default: borrarla o actualizarla. Tras cambiarla: reiniciar y `vincular --todo` |
 | `SALUTEM_ESPECIALIDADES_ALERTA` | (sin definir: usa el valor por defecto) | atenciones médicas que no son control pero alertan licencia/receta; por defecto `Evaluación médica,Evaluación psiquiátrica` (con el default de control ya son control: la alerta va al control y no se duplica) |
 
@@ -203,3 +204,29 @@ Estimaciones para producción: la API responde ~0,5–0,6 s por llamada, así qu
   (`CasoReintegroCreate.rut`) y la de EPT (`rut_trabajador`) exigen RUT, y el pull manual de la
   ficha clínica busca a la persona por RUT (`resolver_persona(rut)`), por lo que con RUT nulo
   devuelve vacío. La vinculación automática sí funciona, porque usa `salutem_persona_id`.
+
+## Carga inicial de pacientes y pacientes de prueba (paso a producción, 16-12-2026)
+
+- Acuerdo con el CEPA: PROD parte en cero (no se migra nada de QA) y los pacientes entran directo
+  desde SALUTEM. Los pacientes de prueba del CEPA son las personas «SIN IDENTIFICACION»
+  (`tipoIdentificacion`, identificación `sin_id_<n>`); los reales traen RUT, RUT provisorio o pasaporte.
+- `SALUTEM_EXCLUIR_SIN_IDENTIFICACION=true` (solo PROD): el barrido no guarda las citas ni las
+  atenciones de esas personas (si ya estaban en la copia, las borra), la verificación del backfill no
+  pide su historia y nunca generan paciente borrador. La persona sí queda en `salutem_persona`: así
+  se sabe que es de prueba sin volver a pedirla. En QA va en `false` porque ahí se prueba con ellas.
+- Modo `pacientes --desde AAAA-MM-DD [--meses 2] [--simular]` (manual, toma el lease):
+  1. Copia todas las personas de SALUTEM por día de creación desde `--desde` (`GET /personas`, un día
+     por llamada). Cada día cerrado queda en `salutem_sync_dia` con `tipo = 3`: relanzado, sigue donde
+     quedó. Aborta tras 7 días seguidos sin respuesta.
+  2. Crea un paciente (origen SALUTEM, auditado) por persona sin paciente, salvo las SIN
+     IDENTIFICACION con la exclusión activa. Última actividad = la fecha más reciente entre sus
+     atenciones, sus citas vigentes (incluidas las futuras) y su creación en SALUTEM. Dentro de los
+     últimos `--meses`: `pendiente_folio` con alerta. Fuera: `historico`, sin alerta y sin ingreso.
+  3. `--simular` copia las personas pero no crea pacientes: solo informa los conteos.
+- Un paciente `historico` con una atención o una cita vigente con fecha desde
+  `SALUTEM_BORRADORES_DESDE` pasa a `pendiente_folio` con su alerta, en el ciclo siguiente del sync
+  (auditado como UPDATE `historico → pendiente_folio`). También se le puede crear el ingreso directo
+  desde la ficha.
+- Orden en PROD: ver el documento de paso a producción, punto 2.2. `SALUTEM_BORRADORES_DESDE` queda
+  vacía durante la carga y se completa con la fecha del día de la carga al terminarla.
+

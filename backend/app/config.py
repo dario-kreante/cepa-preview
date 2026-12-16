@@ -125,6 +125,11 @@ class Settings(BaseSettings):
     # copia a esas personas: SALUTEM QA trae identidades reales y mientras se valida
     # hay que limitarse a los pacientes de prueba.
     salutem_sync_personas_permitidas: str = ""
+    # Producción (16-12-2026): los pacientes de prueba del CEPA en SALUTEM son las personas
+    # "SIN IDENTIFICACION" (identificación sin_id_<n>); los reales traen RUT, RUT provisorio
+    # o pasaporte. Con true, sus citas y atenciones no se copian y nunca reciben paciente en
+    # el SIGE, así no cuentan en los indicadores. En QA va en false: ahí se prueba con ellos.
+    salutem_excluir_sin_identificacion: bool = False
     # Especialidades de SALUTEM cuya atención "Atendido" es un control médico del CEPA,
     # separadas por coma (sin distinguir mayúsculas ni tildes). Por defecto, todas las
     # categorías de atención médica/psiquiátrica que UTalca pidió ver en Controles (QA-002,

@@ -10,6 +10,11 @@ antes de su primera atención. Desde el 24-11-2026 basta también con la cita ag
 23-11): la fecha de creación solo llega por `GET /personas` por día, y una persona que el
 sync conoce por su cita (o creada antes del corte y agendada ahora) no se veía hasta ser
 atendida. Idempotente: con paciente, la persona nunca vuelve a ser candidata.
+
+Con SALUTEM_EXCLUIR_SIN_IDENTIFICACION (producción, 16-12-2026) las personas SIN
+IDENTIFICACION, que son los pacientes de prueba del CEPA, nunca son candidatas. Un paciente
+`historico` (carga inicial, ver `carga_pacientes`) con una cita vigente o una atención desde
+el corte vuelve a `pendiente_folio` con su alerta: volvió al CEPA.
 """
 
 from dataclasses import dataclass, field
@@ -29,7 +34,8 @@ from app.models.paciente import Paciente
 from app.models.salutem_copia import SalutemAtencion, SalutemCita, SalutemPersona
 from app.services.config_alertas import cargar_ventanas
 from app.services.salutem_sync.alertas_control import ACTOR
-from app.services.salutem_sync.filtro import cruce_con_paciente
+from app.config import get_settings
+from app.services.salutem_sync.filtro import cruce_con_paciente, es_sin_identificacion
 from app.services.salutem_sync.incremental import hoy_en_santiago
 
 CASO_TIPO = "paciente"
@@ -40,6 +46,7 @@ _SEXOS = {"hombre": "M", "mujer": "F"}
 @dataclass
 class ResultadoBorradores:
     creados: int = 0
+    reactivados: int = 0
     errores: list[str] = field(default_factory=list)
 
 
@@ -71,7 +78,11 @@ def _edad(valor: Any, hoy: date) -> int | None:
     return edad if edad >= 0 else None
 
 
-def paciente_desde_persona(persona: SalutemPersona, hoy: date) -> Paciente:
+def paciente_desde_persona(
+    persona: SalutemPersona,
+    hoy: date,
+    estado: EstadoRegistroPaciente = EstadoRegistroPaciente.PENDIENTE_FOLIO,
+) -> Paciente:
     """Paciente borrador con los datos de SALUTEM (sin persistir)."""
     c = persona.contenido
     nombre = " ".join(
@@ -88,7 +99,7 @@ def paciente_desde_persona(persona: SalutemPersona, hoy: date) -> Paciente:
         telefono=_telefono(c),
         correo=_texto(c.get("email"), 120),
         salutem_persona_id=persona.salutem_id,
-        estado_registro=EstadoRegistroPaciente.PENDIENTE_FOLIO.value,
+        estado_registro=estado.value,
         origen=OrigenPaciente.SALUTEM.value,
     )
 
@@ -151,7 +162,68 @@ def _candidatas(db: Session, desde: date) -> list[SalutemPersona]:
     for persona in agendadas:
         personas.setdefault(persona.salutem_id, persona)
         atendidas.add(persona.salutem_id)
-    return [p for sid, p in sorted(personas.items()) if sid in atendidas]
+    excluir = get_settings().salutem_excluir_sin_identificacion
+    return [
+        p for sid, p in sorted(personas.items())
+        if sid in atendidas and not (excluir and es_sin_identificacion(p.contenido))
+    ]
+
+
+def alertas_activas(db: Session) -> bool:
+    """La alerta de paciente pendiente de folio está activa en la configuración."""
+    return cargar_ventanas(db).get(_TIPO, {}).get("activo", True)
+
+
+def alertar_pendiente(db: Session, paciente: Paciente, hoy: date) -> None:
+    """Alerta sin profesional asignado: hay un paciente pendiente de folio."""
+    db.add(
+        AlertaNotif(
+            tipo=_TIPO,
+            estado=EstadoAlerta.PENDIENTE.value,
+            caso_id=paciente.id,
+            caso_tipo=CASO_TIPO,
+            usuario_id=None,
+            plazo_objetivo=datetime.combine(hoy, time.min, tzinfo=timezone.utc),
+            ventana_dias=0,
+            email_enviado=False,
+        )
+    )
+
+
+def crear_paciente(
+    db: Session,
+    persona: SalutemPersona,
+    hoy: date,
+    estado: EstadoRegistroPaciente,
+    alertar: bool,
+) -> Paciente:
+    """Crea (y audita) el paciente de una persona de SALUTEM; alerta si queda pendiente."""
+    paciente = paciente_desde_persona(persona, hoy, estado)
+    db.add(paciente)
+    db.flush()
+    if alertar and estado is EstadoRegistroPaciente.PENDIENTE_FOLIO:
+        alertar_pendiente(db, paciente, hoy)
+    record_audit(db, actor=ACTOR, action="CREATE", entity="paciente", entity_id=str(paciente.id))
+    return paciente
+
+
+def _historicos_que_volvieron(db: Session, desde: date) -> list[Paciente]:
+    """Pacientes históricos con una cita vigente o una atención desde el corte."""
+    con_atencion = exists().where(
+        SalutemAtencion.persona_id == SalutemPersona.salutem_id,
+        SalutemAtencion.desaparecida_en.is_(None),
+        SalutemAtencion.fecha_cita >= desde,
+    )
+    return list(
+        db.scalars(
+            select(Paciente)
+            .where(
+                Paciente.estado_registro == EstadoRegistroPaciente.HISTORICO.value,
+                exists().where(cruce_con_paciente(), or_(con_atencion, _con_cita_vigente(desde))),
+            )
+            .order_by(Paciente.id)
+        )
+    )
 
 
 def crear_borradores(db: Session, ahora: datetime, desde: date | None) -> ResultadoBorradores:
@@ -159,30 +231,29 @@ def crear_borradores(db: Session, ahora: datetime, desde: date | None) -> Result
     if desde is None:
         return resultado
     hoy = hoy_en_santiago(ahora)
-    alertar = cargar_ventanas(db).get(_TIPO, {}).get("activo", True)
+    alertar = alertas_activas(db)
     for persona in _candidatas(db, desde):
         try:
             with db.begin_nested():
-                paciente = paciente_desde_persona(persona, hoy)
-                db.add(paciente)
-                db.flush()
-                if alertar:
-                    db.add(
-                        AlertaNotif(
-                            tipo=_TIPO,
-                            estado=EstadoAlerta.PENDIENTE.value,
-                            caso_id=paciente.id,
-                            caso_tipo=CASO_TIPO,
-                            usuario_id=None,
-                            plazo_objetivo=datetime.combine(hoy, time.min, tzinfo=timezone.utc),
-                            ventana_dias=0,
-                            email_enviado=False,
-                        )
-                    )
-                record_audit(db, actor=ACTOR, action="CREATE", entity="paciente", entity_id=str(paciente.id))
+                crear_paciente(db, persona, hoy, EstadoRegistroPaciente.PENDIENTE_FOLIO, alertar)
             resultado.creados += 1
         except Exception as e:  # noqa: BLE001 — una persona con datos raros no detiene a las demás
             resultado.errores.append(f"persona {persona.salutem_id}: {type(e).__name__}: {e}")
+    for paciente in _historicos_que_volvieron(db, desde):
+        try:
+            with db.begin_nested():
+                paciente.estado_registro = EstadoRegistroPaciente.PENDIENTE_FOLIO.value
+                db.flush()
+                if alertar:
+                    alertar_pendiente(db, paciente, hoy)
+                record_audit(
+                    db, actor=ACTOR, action="UPDATE", entity="paciente", entity_id=str(paciente.id),
+                    valor_anterior=EstadoRegistroPaciente.HISTORICO.value,
+                    valor_nuevo=EstadoRegistroPaciente.PENDIENTE_FOLIO.value,
+                )
+            resultado.reactivados += 1
+        except Exception as e:  # noqa: BLE001
+            resultado.errores.append(f"paciente {paciente.id}: {type(e).__name__}: {e}")
     return resultado
 
 
