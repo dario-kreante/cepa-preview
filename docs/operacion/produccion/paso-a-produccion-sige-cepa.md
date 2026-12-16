@@ -3,9 +3,10 @@
 
 | | |
 |---|---|
-| Versión del documento | 1.1 (borrador) |
-| Fecha | Diciembre 2026 (actualizado el 16-12-2026) |
-| Versión a desplegar | **[PENDIENTE: etiqueta nueva en `main`, se crea al validar en QA]**, migración de BD 1650 (sin cambios de esquema). Es la versión del CAB (`cab-2026-12-09`: cierre de casos EPT; Lectura de PDF, Formularios dinámicos y Ventanas de proceso ocultos) más la carga inicial de pacientes desde SALUTEM sin los pacientes de prueba (punto 2.2, acordado con el CEPA el 16-12-2026) |
+| Versión del documento | 1.2 |
+| Fecha | 16-12-2026 |
+| Versión a desplegar | Etiqueta `prod-2026-12-16` en `main`, paquete `sige-cepa-prod-2026-12-16.tar.gz`. Migración de BD 1650 (sin cambios de esquema). Es la versión del CAB (`cab-2026-12-09`: cierre de casos EPT; Lectura de PDF, Formularios dinámicos y Ventanas de proceso ocultos) más la carga inicial de pacientes desde SALUTEM sin los pacientes de prueba (punto 2.2, acordada con el CEPA el 16-12-2026). Es el mismo código que corre en QA desde el 16-12-2026. |
+| Forma de instalación | Clon de la VM de QA, decidido por DTI el 14-12-2026 (punto 1.0) |
 | Complementa a | *Manual de Instalación SIGE-CEPA* (los pasos técnicos detallados están en ese documento) |
 
 > Los datos marcados **[PENDIENTE: …]** los tiene que entregar DTI o el CEPA antes de presentar en CAB.
@@ -17,10 +18,10 @@ Este documento describe los pasos para desplegar **SIGE-CEPA** (Sistema de Gesti
 ## El sistema consta de los ambientes
 
 1. **Base de datos PROD:** **[PENDIENTE: host / SID / esquema Oracle 19c]**
-2. **Servidor productivo:** **[PENDIENTE: hostname e IP]**. Corre nginx, la API (uvicorn) y los procesos programados.
+2. **Servidor productivo:** clon de la VM de QA, con red, hosting y DNS de producción **[PENDIENTE: hostname e IP]**. Corre nginx, la API (uvicorn) y los procesos programados.
 3. **Dominio productivo:** **[PENDIENTE: p. ej. `sige-cepa.utalca.cl`]**, con HTTPS.
 4. **Integraciones externas:**
-    - SALUTEM, API de solo lectura: **[PENDIENTE: URL de producción]**.
+    - SALUTEM, API de solo lectura: `https://api.salutem.cl/api/integraciones/salutem`, empresa `96`.
     - IdP institucional SAML: `idprovider.utalca.cl`.
     - Relay SMTP para el correo de alertas: **[PENDIENTE]**.
 
@@ -34,10 +35,10 @@ Este documento describe los pasos para desplegar **SIGE-CEPA** (Sistema de Gesti
 - **Directorios:** `/home/segicepa/sige-cepa` (backend, scripts, logs, `.env`) y `/var/www/sige-cepa` (frontend)
 
 ### Servidor PROD (destino)
-- **Servidor:** **[PENDIENTE]**
+- **Servidor:** clon de `segicepa-qa` **[PENDIENTE: hostname e IP]**
 - **Puerto SSH:** 22
 - **Protocolo:** SSH / SFTP
-- **Usuario:** `segicepa`, con sudo
+- **Usuario:** `segicepa`. Los pasos con `sudo` (nginx, systemd) los hace Infraestructura.
 - **Directorios:** los mismos que en QA
 
 ### Base de datos QA
@@ -61,7 +62,7 @@ Este documento describe los pasos para desplegar **SIGE-CEPA** (Sistema de Gesti
 | Credencial | Variable en .env | Quién la gestiona |
 |---|---|---|
 | Clave del esquema Oracle PROD | `DATABASE_URL` | DBA de DTI. La define al crear el esquema y la escribe DTI en el servidor; no se entrega a Kreante |
-| API key de SALUTEM PROD | `SALUTEM_API_KEY` | **[PENDIENTE: responsable SALUTEM / CEPA]** |
+| API key de SALUTEM PROD | `SALUTEM_API_KEY` | La entregó SALUTEM (FabricApp) al CEPA; Kreante la envió a DTI el 14-12-2026 por un enlace de una sola vista. Se avisa a FabricApp cuando quede guardada, para que active el acceso |
 | Cuenta del relay SMTP | `SMTP_USERNAME` / `SMTP_PASSWORD` | **[PENDIENTE: DTI]** |
 | Certificado público del IdP | `SAML_IDP_CERT` | DTI. Es público, no es secreto. |
 | Secreto de firma de tokens | `JWT_SECRET` | Se genera en el servidor (`openssl rand -hex 32`) y es exclusivo de PROD |
@@ -76,15 +77,16 @@ En PROD la clave del esquema no se entrega al proveedor. La define el DBA al eje
 
 | # | Requisito | Responsable | Estado |
 |---|---|---|---|
-| 1 | VM PROD con Debian 12, usuario `segicepa` con sudo, zona horaria America/Santiago | DTI / Infraestructura | **[PENDIENTE]** |
+| 1 | VM PROD: clon de la VM de QA (Debian 12, usuario `segicepa`, zona horaria America/Santiago), hecho después de pausar QA (punto 1.1) | DTI / Infraestructura | **[PENDIENTE]** |
 | 2 | Registro DNS del dominio productivo apuntando a la VM | DTI | **[PENDIENTE]** |
 | 3 | Certificado SSL del dominio | DTI / Plataformas | **[PENDIENTE]** |
 | 4 | Esquema Oracle PROD creado con los scripts de `ops/produccion/sql/` (punto 2.1) | DBA | **[PENDIENTE]** |
 | 5 | Reglas de red: VM → Oracle (1521), VM → SALUTEM (443), VM → `idprovider.utalca.cl` (443), VM → relay SMTP (587) | DTI / Redes | **[PENDIENTE]** |
 | 6 | SIGE registrado como Service Provider SAML en `idprovider.utalca.cl`, con la URL ACS de PROD | DTI | **[PENDIENTE]** |
-| 7 | Credenciales de SALUTEM productivo | CEPA / SALUTEM | **[PENDIENTE]** |
+| 7 | Credenciales de SALUTEM productivo | CEPA / SALUTEM | Entregadas a DTI el 14-12-2026 |
 | 8 | Relay SMTP y cuenta remitente (`cepa-alertas@utalca.cl` o la que se defina) | DTI | **[PENDIENTE]** |
-| 9 | Paquete de la versión `sige-cepa-cab-2026-12-09.tar.gz`, con su checksum SHA-256 | Kreante | Se entrega con la aprobación del CAB |
+| 9 | Paquete de la versión `sige-cepa-prod-2026-12-16.tar.gz`, con su checksum SHA-256. Con el clon no hace falta instalarlo: sirve para verificar la versión y para reinstalar si algo falla | Kreante | Entregado el 16-12-2026 |
+| 11 | Fecha desde la que se cargan los pacientes de SALUTEM (`<FECHA>` del punto 2.2) | CEPA | **[PENDIENTE]** |
 | 10 | Lista de usuarios iniciales y sus roles (Coordinación, Administrativo, Médico, Psicólogo, etc.) | CEPA | **[PENDIENTE]** |
 
 ---
@@ -125,41 +127,73 @@ Al ser la **primera instalación**, en PROD no hay una versión anterior que res
 
 ## 1.0 PASO A PRODUCCIÓN — SERVIDOR DE APLICACIÓN
 
-**Se instala desde el paquete de la versión, no clonando la VM de QA.** La VM de QA lleva su `.env`, su alias TNS y su crontab apuntando a la base y a SALUTEM de QA, y además datos de prueba en los logs. Si se clonara, PROD podría quedar escribiendo en QA, o QA en PROD, sin que se note.
+**DTI decidió el 14-12-2026 pasar a PROD clonando la VM de QA**, cambiando la red, el hosting y el DNS, y apuntando a la base PROD. El clon ya trae el código, Python, el Instant Client y nginx; lo que no puede traer es nada de QA: su `.env`, su alias TNS y su crontab apuntan a la base y a SALUTEM de QA. Si el clon arrancara así, PROD quedaría escribiendo en QA sin que se note. Por eso los pasos 1.1 a 1.4 son **obligatorios y en este orden**.
 
-> Si Infraestructura prefiere clonar la VM de QA, como se hizo con DAFE, antes de arrancar cualquier servicio en el clon hay que hacer **obligatoriamente** los pasos 1.3 y 1.4. Además hay que **borrar** `~/sige-cepa/logs/*`, `~/.cepa-oracle-qa.pwd` y el respaldo de `.env` de QA.
+> Si Infraestructura prefiere instalar desde cero, el procedimiento está en el *Manual de Instalación*, secciones 3 a 8, con el paquete `sige-cepa-prod-2026-12-16.tar.gz`.
 
-### 1.1 Software base
-Seguir el *Manual de Instalación*, secciones 3 y 4: nginx, uv, Python 3.12, Oracle Instant Client 19.26 y el alias TNS `CEPAPROD`.
+### 1.1 Antes de clonar (QA)
+1. Infraestructura avisa a Kreante el día y la hora del clon.
+2. Kreante **pausa los procesos programados de QA**: deja comentado el crontab de `segicepa` (sincronización SALUTEM, alertas, `@reboot` y watchdog de la API). Así el clon arranca sin procesos que se conecten a la base de QA. Kreante confirma por correo antes de que se clone.
+3. El home de QA ya está limpio: los respaldos de despliegues y las copias de credenciales se borraron el 14-12-2026 y el 16-12-2026.
+4. Después del clon, Kreante reactiva el crontab de QA.
 
-### 1.2 Código
-1. Copiar el paquete al servidor y comprobar su checksum:
+### 1.2 En el clon, antes de arrancar cualquier servicio
+1. Borrar los logs y el historial de comandos de QA:
    ```bash
-   sha256sum sige-cepa-cab-2026-12-09.tar.gz   # debe coincidir con el entregado por Kreante
+   rm -f ~/sige-cepa/logs/* ~/sige-cepa/logs/.*.lock ~/.bash_history
    ```
-2. Descomprimirlo e instalar las dependencias (manual, sección 5).
-3. Copiar el frontend a `/var/www/sige-cepa`.
+2. Revisar `~/.ssh/authorized_keys` y dejar solo las llaves que correspondan a PROD.
+3. Sacar `sige-cepa.bkp` de `/etc/nginx/sites-enabled/`, porque nginx también lo carga.
+4. Confirmar que el crontab sigue pausado (`crontab -l` sin líneas activas).
 
-### 1.3 Configuración (.env)
-1. Crear `/home/segicepa/sige-cepa/backend/.env` a partir de `ops/produccion/config/backend.env` (manual, sección 6), con permisos 600.
-2. Valores obligatorios en PROD: `ENTORNO=prod`, `DATABASE_URL` hacia `CEPAPROD`, `FRONTEND_URL` y `CORS_ORIGINS` con el dominio productivo, y un `JWT_SECRET` nuevo.
+### 1.3 Código
+El clon trae la versión que corre en QA, que es la misma de la etiqueta `prod-2026-12-16`. Para comprobarlo:
+```bash
+ls ~/sige-cepa/backend/app/services/salutem_sync/carga_pacientes.py   # existe desde esta versión
+sha256sum sige-cepa-prod-2026-12-16.tar.gz                             # debe coincidir con el entregado por Kreante
+```
+Si algo no coincide, se reinstala el código desde el paquete (manual, sección 5).
+
+### 1.4 Configuración (.env y alias TNS)
+1. **Reemplazar el archivo completo** `/home/segicepa/sige-cepa/backend/.env` por la plantilla `ops/produccion/config/backend.env` del paquete (manual, sección 6), con permisos 600. No se edita el de QA: así no queda ninguna credencial de QA.
+2. Valores de PROD:
+
+    | Variable | Valor |
+    |---|---|
+    | `ENTORNO` | `prod` |
+    | `SSO_HUEMUL_MODO` | `deshabilitado`. Obligatorio antes de abrir el acceso |
+    | `DATABASE_URL` | Base PROD, con el alias `CEPAPROD` |
+    | `JWT_SECRET` | Uno nuevo, generado en el servidor con `openssl rand -hex 32` |
+    | `FRONTEND_URL`, `CORS_ORIGINS`, `SAML_SP_ENTITY_ID`, `SAML_SP_ACS_URL` | Con el dominio de PROD |
+    | `SAML_IDP_CERT`, `SMTP_*` | Datos de DTI |
+    | `SALUTEM_BASE_URL` | `https://api.salutem.cl/api/integraciones/salutem` |
+    | `SALUTEM_EMPRESA` | `96` |
+    | `SALUTEM_API_KEY` | La enviada a DTI el 14-12-2026 |
+    | `SALUTEM_SYNC_HABILITADO` | `true` |
+    | `SALUTEM_SYNC_PERSONAS_PERMITIDAS` | vacía |
+    | `SALUTEM_EXCLUIR_SIN_IDENTIFICACION` | `true`: deja fuera a los pacientes de prueba (punto 2.2) |
+    | `CITAS_SALUTEM_DESDE` | Fecha que confirma el CEPA |
+    | `SALUTEM_BORRADORES_DESDE` | **vacía** hasta el paso 2.2 e |
+
 3. La clave Oracle la escribe DTI directamente en el servidor; no pasa por Kreante.
-4. SALUTEM, SMTP y SAML: con los datos de producción de la tabla de credenciales.
-5. Verificar que **ningún** valor apunte a QA:
+4. En `~/opt/tns/tnsnames.ora`, reemplazar el alias de QA por `CEPAPROD` (archivo `ops/produccion/config/oracle/tnsnames.ora`).
+5. Verificar que **ningún** valor apunte a QA. El comando no debe mostrar nada:
    ```bash
-   grep -inE 'qa|test|192\.168\.21\.202' ~/sige-cepa/backend/.env ~/opt/tns/tnsnames.ora
+   grep -inE 'qa|test|dbutal9|192\.168\.21\.202' ~/sige-cepa/backend/.env ~/opt/tns/tnsnames.ora
    ```
-   El único resultado aceptable es `SALUTEM_BASE_URL`, **solo** si SALUTEM confirma que PROD usa esa misma URL.
 
-### 1.4 nginx y HTTPS
-Seguir el manual, sección 7: certificados en `/etc/nginx/ssl/`, sitio `sige-cepa`, `nginx -t` y `reload`.
+Como la sincronización queda habilitada, el `.env` tiene que estar completo y apuntando a la base PROD antes de activar el crontab (punto 3.0).
 
-### 1.5 Servicios
-1. Crear y habilitar el servicio `sige-cepa-api` (manual, 8.3).
+### 1.5 nginx y HTTPS
+Seguir el manual, sección 7: certificados del dominio de PROD en `/etc/nginx/ssl/`, sitio `sige-cepa` desde `ops/produccion/config/nginx/sige-cepa.conf`, `nginx -t` y `reload`. Exponer a los usuarios solo los puertos 80 y 443.
+
+### 1.6 Servicios
+1. En QA la API la levanta un watchdog del crontab. En PROD la levanta systemd: crear y habilitar el servicio `sige-cepa-api` con `ops/produccion/config/systemd/sige-cepa-api.service` (manual, 8.3).
 2. Comprobar que el puerto 8000 escucha **solo** en 127.0.0.1:
    ```bash
    ss -ltnp | grep 8000
    ```
+3. Reglas de salida desde el servidor: Oracle (1521), `api.salutem.cl` (443), `idprovider.utalca.cl` (443) y el servidor de correo (587).
 
 ---
 
@@ -206,7 +240,7 @@ Los scripts no se escriben a mano: se generan desde las mismas migraciones que s
     | e | Editar el `.env`: `SALUTEM_BORRADORES_DESDE=<fecha de hoy>` y reiniciar el servicio | Desde ese día, cada paciente nuevo en SALUTEM entra solo al SIGE. |
     | f | `run-salutem-sync.sh vincular --todo` y `run-salutem-sync.sh estado` | Vincula las atenciones con los pacientes y muestra el estado. |
 
-    `<FECHA>`: **[PENDIENTE: primer día de uso de SALUTEM en el CEPA, p. ej. `2021-01-01` (CEPA)]**.
+    `<FECHA>`: **[PENDIENTE: primer día de uso de SALUTEM en el CEPA, p. ej. `2021-01-01` (CEPA, requisito 11)]**.
 
     Reglas de la carga (acordadas con el CEPA el 16-12-2026):
     - **Pacientes de prueba:** las personas «SIN IDENTIFICACION» de SALUTEM (identificación `sin_id_<n>`) no entran. Los pacientes reales traen RUT, RUT provisorio o pasaporte.
@@ -229,7 +263,7 @@ Los scripts no se escriben a mano: se generan desde las mismas migraciones que s
 
 ## 3.0 PROCESOS PROGRAMADOS
 
-Instalar el crontab del usuario `segicepa` (manual, 8.4):
+Instalar el crontab de PROD del usuario `segicepa` (manual, 8.4). **Reemplaza completo** el crontab pausado que trajo el clon de QA: en PROD no van `@reboot` ni el watchdog, porque la API la levanta systemd.
 - Sincronización SALUTEM: caliente cada 5 minutos, tibia cada hora y fría una vez al día **[PENDIENTE: horario según disponibilidad de SALUTEM PROD]**.
 - Job de alertas: de lunes a viernes a las 07:00.
 
@@ -242,7 +276,7 @@ Instalar el crontab del usuario `segicepa` (manual, 8.4):
 1. `https://[DOMINIO]` carga la pantalla de inicio de sesión con certificado válido, y `http://` redirige a `https://`.
 2. `https://[DOMINIO]/health` responde HTTP 200.
 3. El usuario de Coordinación inicia sesión y ve el dashboard.
-4. El login institucional (SAML) devuelve al sistema autenticado.
+4. El login institucional (SAML) devuelve al sistema autenticado. Mientras DTI no registre a SIGE como Service Provider con el dominio de PROD, el ingreso es con usuario y contraseña, y este punto queda pendiente.
 5. `run-salutem-sync.sh estado` muestra un ciclo OK.
 6. Llega un correo de alerta de prueba a una cuenta del CEPA.
 7. Sin errores en:
@@ -256,7 +290,7 @@ Instalar el crontab del usuario `segicepa` (manual, 8.4):
 ## 5.0 ROLLBACK (en caso de falla o indisponibilidad)
 
 **Primera instalación.** No hay versión previa a la que volver; el CEPA sigue operando como hasta hoy.
-1. Detener los servicios: `sudo systemctl stop sige-cepa-api` y comentar el crontab.
+1. Detener los servicios: `sudo systemctl stop sige-cepa-api` y comentar el crontab. QA no se ve afectado: es otra VM y otra base.
 2. Quitar el sitio de nginx, o dejarlo con una página de mantenimiento.
 3. Revisar la causa con Kreante. Si fuera necesario, el DBA vacía el esquema PROD para reinstalar desde cero.
 

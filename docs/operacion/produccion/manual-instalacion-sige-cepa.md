@@ -4,13 +4,15 @@
 
 | | |
 |---|---|
-| Versión del documento | 1.1 |
-| Fecha | Diciembre 2026 |
-| Versión del sistema | Etiqueta `cab-2026-12-09` en `main` (el código es el de main con el PR #98, desplegado en QA el 10-12-2026), migración de BD 1650 |
+| Versión del documento | 1.2 |
+| Fecha | 16-12-2026 |
+| Versión del sistema | Etiqueta `prod-2026-12-16` en `main`, paquete `sige-cepa-prod-2026-12-16.tar.gz` (la versión del CAB más la carga inicial de pacientes desde SALUTEM; desplegada en QA el 16-12-2026), migración de BD 1650 |
 | Clasificación | Uso interno |
 | Elaborado por | Kreante |
 
-> Los datos marcados **[PENDIENTE: …]** son del ambiente productivo y todavía no los ha entregado DTI. Hay que completarlos antes de presentar en CAB.
+> Los datos marcados **[PENDIENTE: …]** son del ambiente productivo y todavía no los ha entregado DTI.
+>
+> **DTI decidió el 14-12-2026 pasar a PROD clonando la VM de QA.** Ese procedimiento está en el documento *Paso a producción*, punto 1.0. Este manual describe la instalación completa: sirve de referencia para los archivos de configuración y para reinstalar desde cero si fuera necesario.
 
 ---
 
@@ -51,12 +53,12 @@ Este manual se basa en los ambientes de desarrollo y QA, que ya están operativo
 
 | Dato | Valor |
 |---|---|
-| Servidor | **[PENDIENTE: hostname e IP de la VM PROD]** |
+| Servidor | Clon de la VM de QA **[PENDIENTE: hostname e IP de la VM PROD]** |
 | Dominio público | **[PENDIENTE: p. ej. `sige-cepa.utalca.cl`]** |
 | Certificado SSL | **[PENDIENTE: certificado del dominio + intermedio + llave]** |
 | Base de datos | **[PENDIENTE: host, puerto, SID y esquema Oracle PROD]** |
 | Relay SMTP | **[PENDIENTE: host, puerto y cuenta para enviar las alertas]** |
-| SALUTEM productivo | **[PENDIENTE: URL, código de empresa y API key de producción]** |
+| SALUTEM productivo | `https://api.salutem.cl/api/integraciones/salutem`, empresa `96`. La API key la tiene DTI (enviada el 14-12-2026) |
 
 ---
 
@@ -166,7 +168,7 @@ wheels/         dependencias Python (Python 3.12, Linux x86_64), por si el servi
 
 Este paquete se empaqueta con `COPYFILE_DISABLE=1 tar --no-xattrs` para que no lleve los archivos `._*` de macOS: Alembic intentaría importarlos como migraciones y fallaría con "null bytes".
 
-**[PENDIENTE: confirmar con DTI si Infraestructura recibe el paquete o necesita acceso a un repositorio (UTalca usa Bitbucket; el código vive en GitHub).]**
+Infraestructura recibe el paquete por correo, con su checksum SHA-256 (acordado con DTI el 30-11-2026).
 
 ### 5.2 Ubicar los archivos
 ```bash
@@ -261,16 +263,17 @@ grep -n 'COMPLETAR' .env     # no debe quedar ninguno
 
 | Variable | Descripción / valor para PROD |
 |---|---|
-| `SALUTEM_BASE_URL` | **[PENDIENTE: URL de producción]**. En QA es `https://qa.salutem.cl/api/integraciones/salutem`. |
-| `SALUTEM_EMPRESA` | **[PENDIENTE: código de empresa en PROD]** |
-| `SALUTEM_API_KEY` | **[PENDIENTE: API key de PROD]** |
+| `SALUTEM_BASE_URL` | `https://api.salutem.cl/api/integraciones/salutem`. En QA es `https://qa.salutem.cl/api/integraciones/salutem`. |
+| `SALUTEM_EMPRESA` | `96` |
+| `SALUTEM_API_KEY` | La API key de PROD que Kreante envió a DTI el 14-12-2026 |
 | `SALUTEM_TIMEOUT_S` | `30` |
 | `SALUTEM_SYNC_HABILITADO` | `true`. Con `false`, los cron quedan instalados pero no salen a la red. |
 | `SALUTEM_SYNC_LLAMADAS_POR_SEG` | `2` |
 | `SALUTEM_SYNC_LOG` | `/home/segicepa/sige-cepa/logs/salutem-sync.log` |
 | `SALUTEM_SYNC_PERSONAS_PERMITIDAS` | Vacío en PROD (todas las personas). En QA se limita a pacientes de prueba. |
 | `CITAS_SALUTEM_DESDE` | Fecha (AAAA-MM-DD) desde la que se traen las citas, p. ej. `2026-01-01` **[PENDIENTE: confirmar con el CEPA]** |
-| `SALUTEM_BORRADORES_DESDE` | Fecha desde la que se crean pacientes borrador desde SALUTEM **[PENDIENTE: confirmar con el CEPA]** |
+| `SALUTEM_EXCLUIR_SIN_IDENTIFICACION` | `true` en PROD: los pacientes de prueba del CEPA (personas «SIN IDENTIFICACION» de SALUTEM) no entran al SIGE. En QA queda sin definir (`false`). |
+| `SALUTEM_BORRADORES_DESDE` | **Vacía** durante la carga inicial (8.5). Al terminarla se pone la fecha de ese día: desde entonces cada paciente nuevo de SALUTEM entra solo. |
 | `SALUTEM_ESPECIALIDADES_CONTROL` / `SALUTEM_ESPECIALIDADES_ALERTA` / `CITAS_ESPECIALIDADES_REPORTES` | Se dejan los valores por defecto, salvo que el CEPA pida otra cosa. |
 
 ### 6.7 Procesos programados
