@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from enum import Enum
 
-MODOS = ("backfill", "caliente", "tibia", "fria", "vincular")
+MODOS = ("backfill", "caliente", "tibia", "fria", "vincular", "pacientes")
 
 
 class Resultado(Enum):

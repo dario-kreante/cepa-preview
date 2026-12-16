@@ -147,3 +147,15 @@ def marcar_atencion_desaparecida(db: Session, cita_id: int, ahora: datetime) -> 
     fila.hash_vinculado = None
     db.flush()
     return True
+
+
+def quitar_cita(db: Session, cita_id: int) -> bool:
+    """Borra de la copia una cita y su atención (persona excluida del sync). True si había algo."""
+    habia = False
+    for modelo in (SalutemAtencion, SalutemCita):
+        fila = db.get(modelo, cita_id)
+        if fila is not None:
+            db.delete(fila)
+            habia = True
+    db.flush()
+    return habia

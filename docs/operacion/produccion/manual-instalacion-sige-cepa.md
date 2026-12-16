@@ -369,12 +369,16 @@ Cada script exporta el entorno Oracle, usa `flock` para no superponer ejecucione
 Los logs de `~/sige-cepa/logs/` se rotan con `ops/produccion/config/logrotate/sige-cepa`, que se copia a `/etc/logrotate.d/sige-cepa` (dueño root, 644).
 
 ### 8.5 Carga inicial desde SALUTEM
-Solo se ejecuta una vez, después de configurar SALUTEM en el `.env`:
+Solo se ejecuta una vez, después de configurar SALUTEM en el `.env` y antes de instalar el crontab. En PROD, el `.env` lleva `SALUTEM_EXCLUIR_SIN_IDENTIFICACION=true` (los pacientes de prueba del CEPA no entran) y `SALUTEM_BORRADORES_DESDE` vacía hasta terminar la carga:
 ```bash
 ~/sige-cepa/run-salutem-sync.sh backfill
+~/sige-cepa/run-salutem-sync.sh pacientes --desde <FECHA> --simular   # solo cuenta
+~/sige-cepa/run-salutem-sync.sh pacientes --desde <FECHA>             # crea los pacientes
+# .env: SALUTEM_BORRADORES_DESDE=<fecha de hoy>; luego: sudo systemctl restart sige-cepa-api
 ~/sige-cepa/run-salutem-sync.sh vincular --todo
 ~/sige-cepa/run-salutem-sync.sh estado
 ```
+`pacientes` copia todas las personas de SALUTEM creadas desde `<FECHA>` (un día por llamada; si se corta, se relanza y sigue donde quedó) y crea un paciente por persona: pendiente de folio si tuvo actividad en los últimos 2 meses, histórico si no (`--meses N` cambia el plazo). Las reglas están en el documento de paso a producción, punto 2.2.
 
 ---
 

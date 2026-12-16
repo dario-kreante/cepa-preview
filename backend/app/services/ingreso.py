@@ -35,11 +35,15 @@ def _aplicar_datos(paciente: Paciente, data: IngresoCreate) -> None:
 
 
 def _paciente_de_borrador(db, data: IngresoCreate) -> Paciente:
-    """Paciente explícito (completar un borrador): debe existir y estar pendiente de folio."""
+    """Paciente explícito (completar un borrador): debe existir y estar pendiente de folio o
+    ser histórico de la carga inicial (reingreso de alguien que volvió)."""
     paciente = db.get(Paciente, data.paciente_id)
     if paciente is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Paciente no encontrado.")
-    if paciente.estado_registro != EstadoRegistroPaciente.PENDIENTE_FOLIO.value:
+    if paciente.estado_registro not in (
+        EstadoRegistroPaciente.PENDIENTE_FOLIO.value,
+        EstadoRegistroPaciente.HISTORICO.value,
+    ):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="El paciente no está pendiente de folio.",

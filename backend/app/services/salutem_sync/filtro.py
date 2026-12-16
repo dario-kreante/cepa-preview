@@ -2,7 +2,10 @@
 
 from datetime import date
 
-from sqlalchemy import ColumnElement, and_, or_
+from typing import Any
+
+from sqlalchemy import ColumnElement, and_, or_, select
+from sqlalchemy.orm import Session
 
 from app.integrations.salutem.models import (
     ArchivoSalutem,
@@ -29,6 +32,24 @@ def cruce_con_paciente() -> ColumnElement[bool]:
             Paciente.salutem_persona_id == SalutemPersona.salutem_id,
         ),
     )
+
+
+def es_sin_identificacion(contenido: dict[str, Any] | None) -> bool:
+    """La persona no tiene RUT, RUT provisorio ni pasaporte: es un paciente de prueba.
+
+    SALUTEM la marca con `tipoIdentificacion` "SIN IDENTIFICACION" e identificación
+    `sin_id_<n>`; basta cualquiera de las dos (o la identificación vacía).
+    """
+    c = contenido or {}
+    tipo = str(c.get("tipoIdentificacion") or "").strip().casefold()
+    identificacion = str(c.get("identificacion") or "").strip().casefold()
+    return tipo.startswith("sin ident") or not identificacion or identificacion.startswith("sin_id")
+
+
+def persona_sin_identificacion(db: Session, persona_id: int) -> bool:
+    """True si la persona está en la copia y es SIN IDENTIFICACION."""
+    contenido = db.scalar(select(SalutemPersona.contenido).where(SalutemPersona.salutem_id == persona_id))
+    return contenido is not None and es_sin_identificacion(contenido)
 
 
 class ClientePersonasPermitidas:

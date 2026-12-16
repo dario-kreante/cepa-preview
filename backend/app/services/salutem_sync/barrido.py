@@ -7,7 +7,7 @@ from datetime import date, datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.config import clave_especialidad
+from app.config import clave_especialidad, get_settings
 from app.integrations.salutem.errors import (
     SalutemAuthError,
     SalutemError,
@@ -17,6 +17,7 @@ from app.integrations.salutem.models import EstadoCitaSalutem, TipoFechaCita
 from app.integrations.salutem.protocol import SalutemClientProtocol
 from app.models.salutem_copia import SalutemAtencion, SalutemPersona
 from app.services.salutem_sync import copia
+from app.services.salutem_sync.filtro import es_sin_identificacion
 from app.services.salutem_sync.ritmo import Ritmo
 from app.services.salutem_sync.tipos import Contadores, Resultado
 
@@ -87,6 +88,21 @@ def barrer_dia(
     """
     resultado = ResultadoDia(fecha=fecha, tipo=tipo)
     vistas: set[int] = set()
+    excluir = get_settings().salutem_excluir_sin_identificacion
+    # Persona → SIN IDENTIFICACION, para no releer su ficha en cada cita del día.
+    sin_id: dict[int, bool] = {}
+
+    def excluida(persona_id: int) -> bool:
+        if not excluir:
+            return False
+        if persona_id not in sin_id:
+            contenido = db.scalar(
+                select(SalutemPersona.contenido).where(SalutemPersona.salutem_id == persona_id)
+            )
+            if contenido is None:
+                return False  # Aún no está en la copia: se vuelve a mirar tras traerla.
+            sin_id[persona_id] = es_sin_identificacion(contenido)
+        return sin_id[persona_id]
 
     for estado in ORDEN_ESTADOS:
         try:
@@ -99,10 +115,18 @@ def barrer_dia(
             continue
         for cita in citas:
             vistas.add(cita.cita_id)
+            # Paciente de prueba (SIN IDENTIFICACION): ni su cita ni su atención entran.
+            if excluida(cita.persona_id):
+                copia.quitar_cita(db, cita.cita_id)
+                continue
             guardado = copia.guardar_cita(db, cita, ahora)
             resultado.contadores.registrar(guardado)
             try:
                 asegurar_persona(db, cliente, ritmo, cita.persona_id, ahora, resultado.contadores)
+                if excluida(cita.persona_id):
+                    # Recién copiada: se supo ahora que es de prueba.
+                    copia.quitar_cita(db, cita.cita_id)
+                    continue
                 if cita.estado_id in ESTADOS_CON_ATENCION and (
                     guardado is not Resultado.IGUAL or not _atencion_existe(db, cita.cita_id)
                 ):

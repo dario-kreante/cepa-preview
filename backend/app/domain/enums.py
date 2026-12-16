@@ -44,6 +44,9 @@ class EstadoRegistroPaciente(str, Enum):
     COMPLETO = "completo"
     PENDIENTE_FOLIO = "pendiente_folio"
     DESCARTADO = "descartado"
+    # Carga inicial (16-12-2026): persona de SALUTEM sin actividad en los últimos 2 meses.
+    # Queda en el SIGE sin alerta; si vuelve a tener una cita o atención, pasa a pendiente.
+    HISTORICO = "historico"
 
 
 class OrigenPaciente(str, Enum):

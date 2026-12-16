@@ -201,7 +201,12 @@ export function AltaIngresoPage() {
   if (pacienteId !== null && (isError || !paciente))
     return <p className="text-[13px] text-destructive">No se pudo cargar el paciente.</p>;
 
-  if (paciente && paciente.estado_registro !== "pendiente_folio")
+  // Un histórico (carga inicial desde SALUTEM) también se ingresa: volvió al CEPA.
+  if (
+    paciente &&
+    paciente.estado_registro !== "pendiente_folio" &&
+    paciente.estado_registro !== "historico"
+  )
     return (
       <div className="space-y-2">
         <p className="text-[13px]">

@@ -173,10 +173,10 @@ def test_un_error_en_una_persona_no_detiene_a_las_demas(db_session, monkeypatch)
     _atendida(db_session, 7402, identificacion="sin_id_2", tipoIdentificacion="SIN IDENTIFICACION")
     original = borradores.paciente_desde_persona
 
-    def falla_en_la_primera(persona, hoy):
+    def falla_en_la_primera(persona, hoy, *args):
         if persona.salutem_id == 7401:
             raise RuntimeError("datos raros")
-        return original(persona, hoy)
+        return original(persona, hoy, *args)
 
     monkeypatch.setattr(borradores, "paciente_desde_persona", falla_en_la_primera)
 

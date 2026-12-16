@@ -4,7 +4,7 @@ Códigos de salida (los usa el cron):
     0 = terminó (ok, con errores de días puntuales, apagado u omitido por lease)
     1 = error (la ejecución quedó registrada con estado `error`)
     2 = SALUTEM sin credenciales configuradas
-    3 = un modo manual (`vincular`, `backfill`) omitido por lease: no hizo nada
+    3 = un modo manual (`vincular`, `backfill`, `pacientes`) omitido por lease: no hizo nada
 """
 
 import logging
@@ -31,6 +31,7 @@ from app.services.salutem_sync.bitacora import (
     ultimo_inicio_ok,
 )
 from app.services.salutem_sync.borradores import completar_contacto, crear_borradores
+from app.services.salutem_sync.carga_pacientes import MESES_HISTORICO, ejecutar_carga
 from app.services.salutem_sync.citas_cepa import sincronizar_citas
 from app.services.salutem_sync.incremental import (
     hoy_en_santiago,
@@ -49,7 +50,7 @@ log = logging.getLogger("salutem_sync")
 _VINCULAN_TODO = ("backfill", "fria")
 # Modos que no están en el cron: los corre una persona, que tiene que enterarse si no
 # hicieron nada porque otro proceso tenía el lease. Para el cron, omitir es normal (0).
-MANUALES = ("vincular", "backfill")
+MANUALES = ("vincular", "backfill", "pacientes")
 OMITIDO = 3
 
 
@@ -64,6 +65,9 @@ class Opciones:
     dias_futuro: int = DIAS_FUTURO
     dias_vacios_para_parar: int = 365
     vincular_todo: bool = False
+    # Modo `pacientes` (carga inicial de producción).
+    meses_historico: int = MESES_HISTORICO
+    simular: bool = False
 
 
 def correr(
@@ -156,6 +160,8 @@ def correr(
             errores = errores + borradores.errores
             if borradores.creados:
                 log.info("Borradores de pacientes creados desde SALUTEM: %d", borradores.creados)
+            if borradores.reactivados:
+                log.info("Pacientes históricos que volvieron (pendientes de folio): %d", borradores.reactivados)
         except Exception as e:  # noqa: BLE001 — un fallo de este paso no debe perder el resto del ciclo
             log.exception("Modo %s: falló la creación de borradores", modo)
             db.rollback()
@@ -255,6 +261,21 @@ def _ejecutar_modo(
                 r.atenciones_anteriores, r.primer_dia_barrido,
             )
         return r.contadores, r.errores
+    if modo == "pacientes":
+        if opciones.desde is None:
+            raise ValueError("El modo pacientes necesita --desde (primer día de personas en SALUTEM)")
+        c = ejecutar_carga(
+            db, cliente, ritmo,
+            desde=opciones.desde, hoy=hoy_en_santiago(inicio), ahora=inicio,
+            meses=opciones.meses_historico, simular=opciones.simular, al_terminar_dia=renovar,
+        )
+        log.info(
+            "Carga de pacientes%s: %d días de personas copiados; %d pendientes de folio, "
+            "%d históricos, %d SIN IDENTIFICACION excluidas, %d personas ya tenían paciente",
+            " (SIMULADA, no se creó nada)" if c.simulada else "",
+            c.dias_copiados, c.pendientes, c.historicos, c.sin_identificacion, c.ya_en_sige,
+        )
+        return c.contadores, c.errores
     ventana = {"caliente": ventana_caliente, "tibia": ventana_tibia, "fria": ventana_fria}[modo]
     r = ventana(db, cliente, ritmo, inicio, al_terminar_dia=renovar)
     return r.contadores, r.errores

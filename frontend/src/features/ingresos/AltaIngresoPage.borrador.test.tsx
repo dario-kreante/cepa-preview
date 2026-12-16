@@ -201,6 +201,13 @@ describe("AltaIngresoPage — completar un paciente borrador", () => {
     expect(await screen.findByText("Este paciente fue descartado.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /crear ingreso/i })).not.toBeInTheDocument();
   });
+
+  it("un histórico de la carga inicial se puede ingresar (volvió al CEPA)", async () => {
+    mockAlta({ ...BORRADOR, estado_registro: "historico" });
+    renderPage("/ingresos/nuevo?paciente=7");
+
+    expect(await screen.findByRole("button", { name: /crear ingreso/i })).toBeInTheDocument();
+  });
 });
 
 describe("AltaIngresoPage — programa al completar un borrador", () => {
