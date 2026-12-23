@@ -7,16 +7,18 @@ REGLA D12: ningún cliente de este módulo expone métodos de escritura.
 """
 
 from datetime import date
+from pathlib import Path
 from typing import Any
 
 import httpx
 
-from app.config import get_settings
+from app.config import Settings, get_settings
 from app.integrations.salutem.errors import (
     CODIGOS_NO_ENCONTRADO,
     SalutemUnavailableError,
     error_desde_codigo,
 )
+from app.integrations.salutem.limites import Consulta, Limitador
 from app.integrations.salutem.models import (
     ArchivoSalutem,
     archivos_desde_api,
@@ -115,15 +117,24 @@ class SalutemHttpClient:
         api_key: str,
         timeout_s: float = 30.0,
         transport: httpx.BaseTransport | None = None,
+        limitador: Limitador | None = None,
+        espera_maxima_s: float | None = None,
     ) -> None:
         self._base_url = base_url.rstrip("/")
         self._empresa = empresa
         self._api_key = api_key
         self._timeout_s = timeout_s
         self._transport = transport
+        self._limitador = limitador
+        self._espera_maxima_s = espera_maxima_s
 
-    def _get(self, ruta: str, payload: dict[str, Any]) -> Any:
-        """Ejecuta un GET con cuerpo y devuelve `respuesta`, o None si no existe."""
+    def _get(self, consulta: Consulta, ruta: str, payload: dict[str, Any]) -> Any:
+        """Ejecuta un GET con cuerpo y devuelve `respuesta`, o None si no existe.
+
+        Toda llamada pasa por aquí, así que ninguna se salta los límites de uso.
+        """
+        if self._limitador is not None:
+            self._limitador.esperar_turno(consulta, self._espera_maxima_s)
         url = f"{self._base_url}/{self._empresa}/{ruta}"
         try:
             with httpx.Client(
@@ -154,6 +165,7 @@ class SalutemHttpClient:
 
     def resolver_persona(self, rut: str) -> PersonaSalutem | None:
         r = self._get(
+            Consulta.PERSONA,
             "personas",
             {"identificacion": _identificacion_salutem(rut), "agrupacion": "demograficos"},
         )
@@ -162,26 +174,27 @@ class SalutemHttpClient:
         return PersonaSalutem.desde_api(r["demograficos"])
 
     def obtener_persona(self, salutem_id: int) -> PersonaSalutem | None:
-        r = self._get("personas", {"persona_id": salutem_id, "agrupacion": "demograficos"})
+        r = self._get(Consulta.PERSONA, "personas", {"persona_id": salutem_id, "agrupacion": "demograficos"})
         if not r or "demograficos" not in r:
             return None
         return PersonaSalutem.desde_api(r["demograficos"])
 
     def listar_personas(self, dia: date) -> list[PersonaSalutem]:
         r = self._get(
+            Consulta.PERSONAS_CREADAS,
             "personas",
             {"fechaHoraInicio": f"{dia.isoformat()} 00:00", "fechaHoraTermino": f"{dia.isoformat()} 23:59"},
         )
         return [PersonaSalutem.desde_api(x) for x in (r or []) if isinstance(x, dict)]
 
     def listar_atenciones(self, salutem_id: int) -> list[CitaSalutem]:
-        r = self._get("atencion", {"persona_id": salutem_id})
+        r = self._get(Consulta.ATENCIONES_PERSONA, "atencion", {"persona_id": salutem_id})
         return [CitaSalutem.desde_api(x) for x in (r or [])]
 
     def obtener_atencion(
         self, salutem_id: int, cita_id: int
     ) -> AtencionSalutem | None:
-        r = self._get("atencion", {"persona_id": salutem_id, "cita_id": cita_id})
+        r = self._get(Consulta.ATENCION, "atencion", {"persona_id": salutem_id, "cita_id": cita_id})
         return AtencionSalutem.desde_api(r) if r else None
 
     def listar_citas(
@@ -192,6 +205,7 @@ class SalutemHttpClient:
     ) -> list[CitaSalutem]:
         # La ventana no cruza medianoche: SALUTEM rechaza rangos multi-día.
         r = self._get(
+            Consulta.CITAS,
             "cita",
             {
                 "fechaHoraInicio": f"{dia.isoformat()} 00:00",
@@ -208,13 +222,14 @@ class SalutemHttpClient:
         payload = {"persona_id": str(salutem_id)}
         if directorio_id is not None:
             payload["directorio_id"] = str(directorio_id)  # WA-01: solo esa carpeta
-        r = self._get("personas-archivos", payload)
+        r = self._get(Consulta.ARCHIVOS_PERSONA, "personas-archivos", payload)
         return archivos_desde_api(r or [], salutem_id)
 
     def obtener_archivo(
         self, salutem_id: int, archivo_id: int
     ) -> ContenidoArchivo | None:
         r = self._get(
+            Consulta.ARCHIVO,
             "personas-archivos",
             {"persona_id": str(salutem_id), "archivo_id": str(archivo_id)},
         )
@@ -222,7 +237,7 @@ class SalutemHttpClient:
 
     def listar_convenios(self) -> list[ConvenioSalutem]:
         # `/financiadores` mezcla financiadores y convenios; solo interesan estos últimos.
-        r = self._get("financiadores", {})
+        r = self._get(Consulta.OTRA, "financiadores", {})
         return [
             ConvenioSalutem.desde_api(x)
             for x in (r or [])
@@ -235,9 +250,24 @@ class SalutemHttpClient:
 
 _STUB_CLIENT: SalutemClientProtocol = SalutemStubClient()
 
+# Cuánto puede esperar una pantalla por su turno. Alcanza para un listado (5 por minuto);
+# abrir archivos seguidos en horario de atención (1 por minuto) avisa en vez de esperar.
+ESPERA_MAXIMA_WEB_S = 15.0
+_ARCHIVO_LIMITES = Path(__file__).resolve().parents[4] / "logs" / "salutem-limites.json"
 
-def get_salutem_client() -> SalutemClientProtocol:
+
+def crear_limitador(settings: Settings) -> Limitador | None:
+    """El limitador compartido por la API y el cron; None si los límites no aplican."""
+    if not settings.salutem_limites_activos:
+        return None
+    ruta = settings.salutem_limites_archivo
+    return Limitador(Path(ruta) if ruta else _ARCHIVO_LIMITES)
+
+
+def get_salutem_client(espera_maxima_s: float | None = ESPERA_MAXIMA_WEB_S) -> SalutemClientProtocol:
     """Fábrica del cliente SALUTEM. Inyectable en tests con monkeypatch.
+
+    `espera_maxima_s=None` (el sync) espera su turno todo lo que haga falta.
 
     Si `salutem_empresa` o `salutem_api_key` están vacíos, la integración está
     deshabilitada y se devuelve el stub: fail-closed, sin credenciales no se
@@ -251,4 +281,6 @@ def get_salutem_client() -> SalutemClientProtocol:
         empresa=settings.salutem_empresa,
         api_key=settings.salutem_api_key,
         timeout_s=settings.salutem_timeout_s,
+        limitador=crear_limitador(settings),
+        espera_maxima_s=espera_maxima_s,
     )

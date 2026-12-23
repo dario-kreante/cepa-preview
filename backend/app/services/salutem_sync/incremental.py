@@ -9,6 +9,10 @@
   borrador nace con la persona (05-11-2026).
 - fría (cada noche): citas de -90..+180 días y re-lectura de atenciones del último mes.
 
+Con los límites de uso de SALUTEM (producción, `integrations/salutem/limites.py`) estas ventanas
+solo caben de noche; de día la caliente usa `diurno.py`. El listado de personas creadas admite
+una consulta cada 10 minutos a toda hora: lo hace solo la caliente (`dia_de_personas`).
+
 "Hoy" es el día en Santiago: SALUTEM trabaja en hora local.
 """
 
@@ -20,6 +24,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
+from app.integrations.salutem.limites import Consulta
 from app.integrations.salutem.models import TipoFechaCita
 from app.integrations.salutem.protocol import SalutemClientProtocol
 from app.integrations.salutem.errors import SalutemError
@@ -40,6 +45,10 @@ CALIENTE_DIAS_ATRAS, CALIENTE_DIAS_ADELANTE = 7, 14
 CALIENTE_CONTROLES_DIAS = 1
 TIBIA_DIAS_ATRAS, TIBIA_DIAS_ADELANTE, TIBIA_ATENCIONES_DIAS = 7, 30, 7
 FRIA_DIAS_ATRAS, FRIA_DIAS_ADELANTE, FRIA_ATENCIONES_DIAS = 90, 180, 30
+# Cada cuánto corre la caliente con los límites de SALUTEM (crontab de producción).
+CICLO_CON_LIMITES_S = 600
+# Si el ciclo anterior partió unos segundos tarde, vale la pena esperar el turno.
+MARGEN_PERSONAS_S = 30.0
 
 
 @dataclass
@@ -95,6 +104,29 @@ def _rango(hoy: date, atras: int, adelante: int) -> list[date]:
     return [hoy + i * _UN_DIA for i in range(-atras, adelante + 1)]
 
 
+def numero_de_ciclo(ahora: datetime) -> int:
+    """Contador que avanza uno por ciclo de la caliente: reparte el trabajo sin guardar estado."""
+    return int(ahora.timestamp()) // CICLO_CON_LIMITES_S
+
+
+def dia_de_personas(ahora: datetime) -> date:
+    """Qué día de personas creadas pedir en este ciclo, con una sola consulta disponible.
+
+    De madrugada no se crean pacientes: ahí se repasan los últimos 7 días, por si el sync
+    estuvo detenido. El resto del día, hoy.
+    """
+    local = ahora.astimezone(ZONA)
+    atras = numero_de_ciclo(ahora) % (TIBIA_DIAS_ATRAS + 1) if local.hour < 7 else 0
+    return local.date() - atras * _UN_DIA
+
+
+def copiar_personas_del_ciclo(
+    db: Session, cliente: SalutemClientProtocol, ritmo: Ritmo, ahora: datetime, resultado: ResultadoVentana
+) -> None:
+    if ritmo.hay_cupo(Consulta.PERSONAS_CREADAS, MARGEN_PERSONAS_S):
+        _copiar_personas_creadas(db, cliente, ritmo, [dia_de_personas(ahora)], ahora, resultado)
+
+
 def ventana_caliente(
     db: Session,
     cliente: SalutemClientProtocol,
@@ -110,7 +142,10 @@ def ventana_caliente(
     # hora local, cuya aritmética es de reloj) en vez de mirar `hour < 1` cubre el salto
     # 24:00→01:00 del cambio de horario y una corrida perdida cerca de la medianoche.
     creacion = sorted({hoy_en_santiago(ahora - timedelta(hours=1)), hoy})
-    _copiar_personas_creadas(db, cliente, ritmo, creacion, ahora, resultado)
+    if ritmo.con_limites:
+        copiar_personas_del_ciclo(db, cliente, ritmo, ahora, resultado)
+    else:
+        _copiar_personas_creadas(db, cliente, ritmo, creacion, ahora, resultado)
     _barrer(db, cliente, ritmo, creacion, TipoFechaCita.FECHA_CREACION, ahora, resultado, al_terminar_dia)
     _barrer(
         db, cliente, ritmo, _rango(hoy, CALIENTE_DIAS_ATRAS, CALIENTE_DIAS_ADELANTE),
@@ -137,7 +172,8 @@ def ventana_tibia(
 ) -> ResultadoVentana:
     resultado = ResultadoVentana()
     hoy = hoy_en_santiago(ahora)
-    _copiar_personas_creadas(db, cliente, ritmo, _rango(hoy, TIBIA_DIAS_ATRAS, 0), ahora, resultado)
+    if not ritmo.con_limites:
+        _copiar_personas_creadas(db, cliente, ritmo, _rango(hoy, TIBIA_DIAS_ATRAS, 0), ahora, resultado)
     _barrer(
         db, cliente, ritmo, _rango(hoy, TIBIA_DIAS_ATRAS, TIBIA_DIAS_ADELANTE),
         TipoFechaCita.FECHA_CITA, ahora, resultado, al_terminar_dia,

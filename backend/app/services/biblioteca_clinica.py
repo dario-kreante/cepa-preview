@@ -22,7 +22,7 @@ from datetime import datetime
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
-from app.integrations.salutem.errors import SalutemError
+from app.integrations.salutem.errors import SalutemError, SalutemLimiteError
 from app.integrations.salutem.models import ArchivoSalutem, ContenidoArchivo
 from app.integrations.salutem.protocol import SalutemClientProtocol
 from app.services.archivos_control import personas_de_paciente
@@ -65,6 +65,8 @@ def biblioteca_de_paciente(db: Session, paciente_id: int, cliente: SalutemClient
     for persona in sorted(personas_de_paciente(db, paciente_id)):
         try:
             archivos += cliente.listar_archivos(persona, dir_id)
+        except SalutemLimiteError as e:
+            error = str(e)
         except SalutemError:
             error = "SALUTEM no respondió: la biblioteca puede estar incompleta."
     carpetas: dict[tuple[int | None, str], Carpeta] = {}

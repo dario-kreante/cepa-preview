@@ -20,7 +20,7 @@ from logging.handlers import RotatingFileHandler
 from app.config import get_settings
 from app.services.salutem_sync.filtro import envolver_si_corresponde
 from app.db.session import SessionLocal
-from app.integrations.salutem.client import get_salutem_client
+from app.integrations.salutem.client import crear_limitador, get_salutem_client
 from app.services.salutem_sync.backfill import DIAS_FUTURO
 from app.services.salutem_sync.carga_pacientes import MESES_HISTORICO
 from app.services.salutem_sync.estado import estado_sync
@@ -136,8 +136,8 @@ def main(argv: list[str] | None = None) -> int:
             if codigo == OMITIDO:
                 que = "no se vinculó nada" if args.modo == "vincular" else "no se ejecutó nada"
                 print(
-                    f"Modo {args.modo} omitido: otro proceso del sync tiene el lease, {que}. "
-                    "Vuelve a intentarlo en unos minutos.",
+                    f"Modo {args.modo} omitido, {que}: otro proceso del sync está corriendo o es "
+                    "horario de atención de SALUTEM (el motivo está en la línea anterior).",
                     flush=True,
                 )
             return codigo
@@ -153,9 +153,9 @@ def _correr(args: argparse.Namespace, db, settings) -> int:
         args.modo,
         db,
         envolver_si_corresponde(
-            get_salutem_client(), settings.salutem_sync_personas_permitidas_ids
+            get_salutem_client(espera_maxima_s=None), settings.salutem_sync_personas_permitidas_ids
         ),
-        Ritmo(settings.salutem_sync_llamadas_por_seg),
+        Ritmo(settings.salutem_sync_llamadas_por_seg, limitador=crear_limitador(settings)),
         ahora=lambda: datetime.now(timezone.utc),
         habilitado=True,
         opciones=Opciones(

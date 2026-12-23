@@ -11,6 +11,8 @@ string ``"false"`` en error. Por eso se normaliza en vez de compararlo directo.
 Verificado contra el ambiente QA (empresa 96) el 2026-09-07.
 """
 
+import math
+
 
 class SalutemError(Exception):
     """Base de todos los fallos de la integración SALUTEM."""
@@ -30,6 +32,18 @@ class SalutemRequestError(SalutemError):
 
 class SalutemUnavailableError(SalutemError):
     """Falla de transporte o respuesta ilegible (timeout, cuerpo no JSON)."""
+
+
+class SalutemLimiteError(SalutemError):
+    """La consulta no se envió: superaría el límite de uso de SALUTEM (ver `limites.py`)."""
+
+    def __init__(self, espera_s: float) -> None:
+        self.espera_s = max(1, math.ceil(espera_s))
+        super().__init__(
+            "SALUTEM limita las consultas en horario de atención. "
+            f"Intenta de nuevo en {self.espera_s} segundos.",
+            codigo="LIMITE_DE_USO",
+        )
 
 
 # Códigos observados en QA. Los que no estén acá se tratan como SalutemError.

@@ -21,7 +21,7 @@ from app.auth.deps import get_current_user, require_role
 from app.db.session import get_db
 from app.integrations.salutem.client import get_salutem_client
 from app.integrations.salutem.campos import campo, tramo_gaf
-from app.integrations.salutem.errors import SalutemError
+from app.integrations.salutem.errors import SalutemError, SalutemLimiteError
 from app.models.salutem_copia import SalutemAtencion
 from app.schemas.control_medico import ArchivoControlRead
 from app.services.archivos_control import archivos_de_atencion
@@ -95,6 +95,8 @@ def contenido_archivo(
         raise HTTPException(status_code=404, detail="El archivo no pertenece a esta atención")
     try:
         contenido = get_salutem_client().obtener_archivo(atencion.persona_id, archivo_id)
+    except SalutemLimiteError:
+        raise  # 503 con el tiempo de espera (main.py)
     except SalutemError as e:
         raise HTTPException(status_code=502, detail="SALUTEM no respondió") from e
     if contenido is None:

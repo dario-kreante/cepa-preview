@@ -234,13 +234,13 @@ Los scripts no se escriben a mano: se generan desde las mismas migraciones que s
     | # | Comando | Qué hace |
     |---|---|---|
     | a | Revisar el `.env` | `SALUTEM_SYNC_HABILITADO=true`, `SALUTEM_EXCLUIR_SIN_IDENTIFICACION=true` y `SALUTEM_BORRADORES_DESDE` **vacía**. |
-    | b | `run-salutem-sync.sh backfill` | Trae las citas y atenciones de SALUTEM. Las de los pacientes de prueba (personas «SIN IDENTIFICACION») no se copian. |
+    | b | `run-salutem-sync.sh backfill` | **Solo entre las 18:05 y las 07:55** (límites de uso de SALUTEM). Si se corta en la mañana, relanzarlo esa noche: sigue con los días que faltan. Trae las citas y atenciones de SALUTEM. Las de los pacientes de prueba (personas «SIN IDENTIFICACION») no se copian. |
     | c | `run-salutem-sync.sh pacientes --desde <FECHA> --simular` | Copia todas las personas de SALUTEM creadas desde `<FECHA>` y **solo cuenta** cuántos pacientes entrarían. No crea nada. El resultado se informa al CEPA antes de seguir. |
     | d | `run-salutem-sync.sh pacientes --desde <FECHA>` | Crea los pacientes (detalle abajo). Si se corta, se vuelve a lanzar y sigue donde quedó. |
     | e | Editar el `.env`: `SALUTEM_BORRADORES_DESDE=<fecha de hoy>` y reiniciar el servicio | Desde ese día, cada paciente nuevo en SALUTEM entra solo al SIGE. |
     | f | `run-salutem-sync.sh vincular --todo` y `run-salutem-sync.sh estado` | Vincula las atenciones con los pacientes y muestra el estado. |
 
-    `<FECHA>`: **[PENDIENTE: primer día de uso de SALUTEM en el CEPA, p. ej. `2021-01-01` (CEPA, requisito 11)]**.
+    `<FECHA>`: dos meses antes del día de la carga. SALUTEM permite una consulta de personas creadas cada 10 minutos y cada una cubre un solo día: 60 días toman unas 10 horas; partir en 2021 tomaría unas dos semanas. Las personas más antiguas con alguna cita ya las trajo el `backfill` y también entran; solo quedan fuera las creadas antes de `<FECHA>` que nunca tuvieron una cita **[PENDIENTE: que el CEPA confirme este criterio, requisito 11]**.
 
     Reglas de la carga (acordadas con el CEPA el 16-12-2026):
     - **Pacientes de prueba:** las personas «SIN IDENTIFICACION» de SALUTEM (identificación `sin_id_<n>`) no entran. Los pacientes reales traen RUT, RUT provisorio o pasaporte.
@@ -264,7 +264,7 @@ Los scripts no se escriben a mano: se generan desde las mismas migraciones que s
 ## 3.0 PROCESOS PROGRAMADOS
 
 Instalar el crontab de PROD del usuario `segicepa` (manual, 8.4). **Reemplaza completo** el crontab pausado que trajo el clon de QA: en PROD no van `@reboot` ni el watchdog, porque la API la levanta systemd.
-- Sincronización SALUTEM: caliente cada 5 minutos, tibia cada hora y fría una vez al día **[PENDIENTE: horario según disponibilidad de SALUTEM PROD]**.
+- Sincronización SALUTEM: caliente cada 10 minutos, tibia cada hora de 19:07 a 06:07 y fría a las 03:30. Los horarios responden a los límites de uso de SALUTEM (anexo de FabricApp, 22-12-2026): superarlos bloquea la integración completa.
 - Job de alertas: de lunes a viernes a las 07:00.
 
 **Activarlos solo después de la verificación del punto 4.0.**
