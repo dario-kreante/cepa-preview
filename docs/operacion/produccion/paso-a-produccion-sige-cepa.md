@@ -3,9 +3,10 @@
 
 | | |
 |---|---|
-| Versión del documento | 1.2 |
-| Fecha | 16-12-2026 |
-| Versión a desplegar | Etiqueta `prod-2026-12-16` en `main`, paquete `sige-cepa-prod-2026-12-16.tar.gz`. Migración de BD 1650 (sin cambios de esquema). Es la versión del CAB (`cab-2026-12-09`: cierre de casos EPT; Lectura de PDF, Formularios dinámicos y Ventanas de proceso ocultos) más la carga inicial de pacientes desde SALUTEM sin los pacientes de prueba (punto 2.2, acordada con el CEPA el 16-12-2026). Es el mismo código que corre en QA desde el 16-12-2026. |
+| Versión del documento | 1.3 |
+| Fecha | 23-12-2026 |
+| Versión a desplegar | Etiqueta `prod-2026-12-23` en `main`, paquete `sige-cepa-prod-2026-12-23.tar.gz`. Migración de BD 1650 (sin cambios de esquema). Agrega a `prod-2026-12-16` los límites de uso de la API de SALUTEM, que bloqueó la integración de PROD el 22-12-2026; cambia el código y también el crontab. Incluye la versión del CAB (`cab-2026-12-09`: cierre de casos EPT; Lectura de PDF, Formularios dinámicos y Ventanas de proceso ocultos) más la carga inicial de pacientes desde SALUTEM sin los pacientes de prueba (punto 2.2, acordada con el CEPA el 16-12-2026). QA sigue en `prod-2026-12-16`. |
+| Si PROD ya está instalado | Seguir solo el **punto 1.7** (actualización), no los puntos 1.1 a 1.6 |
 | Forma de instalación | Clon de la VM de QA, decidido por DTI el 14-12-2026 (punto 1.0) |
 | Complementa a | *Manual de Instalación SIGE-CEPA* (los pasos técnicos detallados están en ese documento) |
 
@@ -85,7 +86,7 @@ En PROD la clave del esquema no se entrega al proveedor. La define el DBA al eje
 | 6 | SIGE registrado como Service Provider SAML en `idprovider.utalca.cl`, con la URL ACS de PROD | DTI | **[PENDIENTE]** |
 | 7 | Credenciales de SALUTEM productivo | CEPA / SALUTEM | Entregadas a DTI el 14-12-2026 |
 | 8 | Relay SMTP y cuenta remitente (`cepa-alertas@utalca.cl` o la que se defina) | DTI | **[PENDIENTE]** |
-| 9 | Paquete de la versión `sige-cepa-prod-2026-12-16.tar.gz`, con su checksum SHA-256. Con el clon no hace falta instalarlo: sirve para verificar la versión y para reinstalar si algo falla | Kreante | Entregado el 16-12-2026 |
+| 9 | Paquete de la versión `sige-cepa-prod-2026-12-23.tar.gz`, con su checksum SHA-256. **Hay que instalarlo también con el clon** (punto 1.7): QA corre la versión anterior | Kreante | Reemplaza al entregado el 16-12-2026 |
 | 11 | Fecha desde la que se cargan los pacientes de SALUTEM (`<FECHA>` del punto 2.2) | CEPA | **[PENDIENTE]** |
 | 10 | Lista de usuarios iniciales y sus roles (Coordinación, Administrativo, Médico, Psicólogo, etc.) | CEPA | **[PENDIENTE]** |
 
@@ -129,7 +130,7 @@ Al ser la **primera instalación**, en PROD no hay una versión anterior que res
 
 **DTI decidió el 14-12-2026 pasar a PROD clonando la VM de QA**, cambiando la red, el hosting y el DNS, y apuntando a la base PROD. El clon ya trae el código, Python, el Instant Client y nginx; lo que no puede traer es nada de QA: su `.env`, su alias TNS y su crontab apuntan a la base y a SALUTEM de QA. Si el clon arrancara así, PROD quedaría escribiendo en QA sin que se note. Por eso los pasos 1.1 a 1.4 son **obligatorios y en este orden**.
 
-> Si Infraestructura prefiere instalar desde cero, el procedimiento está en el *Manual de Instalación*, secciones 3 a 8, con el paquete `sige-cepa-prod-2026-12-16.tar.gz`.
+> Si Infraestructura prefiere instalar desde cero, el procedimiento está en el *Manual de Instalación*, secciones 3 a 8, con el paquete `sige-cepa-prod-2026-12-23.tar.gz`.
 
 ### 1.1 Antes de clonar (QA)
 1. Infraestructura avisa a Kreante el día y la hora del clon.
@@ -147,12 +148,10 @@ Al ser la **primera instalación**, en PROD no hay una versión anterior que res
 4. Confirmar que el crontab sigue pausado (`crontab -l` sin líneas activas).
 
 ### 1.3 Código
-El clon trae la versión que corre en QA, que es la misma de la etiqueta `prod-2026-12-16`. Para comprobarlo:
+El clon trae la versión que corre en QA (`prod-2026-12-16`), que **no respeta los límites de uso de SALUTEM**. Antes de arrancar los servicios hay que instalar encima el paquete `sige-cepa-prod-2026-12-23.tar.gz`: punto 1.7, pasos 3 y 4. Para comprobar que quedó:
 ```bash
-ls ~/sige-cepa/backend/app/services/salutem_sync/carga_pacientes.py   # existe desde esta versión
-sha256sum sige-cepa-prod-2026-12-16.tar.gz                             # debe coincidir con el entregado por Kreante
+ls ~/sige-cepa/backend/app/integrations/salutem/limites.py   # existe desde esta versión
 ```
-Si algo no coincide, se reinstala el código desde el paquete (manual, sección 5).
 
 ### 1.4 Configuración (.env y alias TNS)
 1. **Reemplazar el archivo completo** `/home/segicepa/sige-cepa/backend/.env` por la plantilla `ops/produccion/config/backend.env` del paquete (manual, sección 6), con permisos 600. No se edita el de QA: así no queda ninguna credencial de QA.
@@ -194,6 +193,52 @@ Seguir el manual, sección 7: certificados del dominio de PROD en `/etc/nginx/ss
    ss -ltnp | grep 8000
    ```
 3. Reglas de salida desde el servidor: Oracle (1521), `api.salutem.cl` (443), `idprovider.utalca.cl` (443) y el servidor de correo (587).
+
+### 1.7 Actualizar un PROD ya instalado (de `prod-2026-12-16` a `prod-2026-12-23`)
+No hay cambios en la base de datos, en las dependencias de Python, en nginx ni en el servicio de systemd. El `.env` se conserva. La API queda detenida uno o dos minutos. Todo se hace como `segicepa`, salvo los comandos con `sudo`.
+
+1. Pausar los procesos programados y guardar el crontab actual. La sincronización que esté corriendo se detiene; no se pierden datos, porque el próximo ciclo retoma:
+   ```bash
+   crontab -l > ~/crontab-antes-20261223.txt
+   crontab -r
+   pkill -f app.scripts.salutem_sync || true
+   ```
+2. Respaldar la versión actual:
+   ```bash
+   cp -a ~/sige-cepa ~/sige-cepa-backup-20261223
+   cp -a /var/www/sige-cepa ~/sige-cepa-web-backup-20261223
+   ```
+3. Verificar el paquete. Los dos archivos van en la misma carpeta y el resultado debe ser `OK`:
+   ```bash
+   sha256sum -c sige-cepa-prod-2026-12-23.tar.gz.sha256
+   ```
+4. Instalar el código. El paquete no trae `.env` ni `.venv`, así que no los toca:
+   ```bash
+   sudo systemctl stop sige-cepa-api
+   tar xzf sige-cepa-prod-2026-12-23.tar.gz -C ~/sige-cepa
+   cp -a ~/sige-cepa/frontend-dist/. /var/www/sige-cepa/
+   cp ~/sige-cepa/ops/vm/run-*.sh ~/sige-cepa/ && chmod +x ~/sige-cepa/run-*.sh
+   ```
+5. Comprobar que los límites de SALUTEM quedan activos. Debe mostrar `True`; si muestra `False`, no seguir y avisar a Kreante:
+   ```bash
+   cd ~/sige-cepa/backend && .venv/bin/python -c "from app.config import get_settings; print(get_settings().salutem_limites_activos)"
+   ```
+6. Arrancar la API y verificar:
+   ```bash
+   sudo systemctl start sige-cepa-api
+   curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8000/health    # 200
+   ```
+7. Instalar el **crontab nuevo**. Es obligatorio, porque cambian los horarios. Si la carga inicial (punto 2.2) no ha terminado, primero se completa la carga y después se instala el crontab:
+   ```bash
+   crontab ~/sige-cepa/ops/produccion/config/cron/crontab-segicepa.txt && crontab -l
+   ```
+8. A los 45 minutos, revisar que haya un ciclo OK. Los primeros pueden salir como «omitida», porque el proceso detenido en el paso 1 deja su turno reservado hasta 30 minutos:
+   ```bash
+   ~/sige-cepa/run-salutem-sync.sh estado
+   ```
+   Si el log muestra `SIN_INTEGRACION_CONFIGURADA`, SALUTEM mantiene bloqueada la integración: quitar el crontab con `crontab -r` y avisar a Kreante.
+
+**Volver atrás:** detener la API, restaurar los dos respaldos del paso 2 y arrancarla. **No reinstalar el crontab anterior**: la versión anterior vuelve a superar los límites de SALUTEM. Dejar solo la línea de las alertas (`run-alertas.sh`).
 
 ---
 

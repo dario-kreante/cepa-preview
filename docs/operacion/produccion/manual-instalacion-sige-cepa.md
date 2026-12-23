@@ -4,15 +4,15 @@
 
 | | |
 |---|---|
-| Versión del documento | 1.2 |
-| Fecha | 16-12-2026 |
-| Versión del sistema | Etiqueta `prod-2026-12-16` en `main`, paquete `sige-cepa-prod-2026-12-16.tar.gz` (la versión del CAB más la carga inicial de pacientes desde SALUTEM; desplegada en QA el 16-12-2026), migración de BD 1650 |
+| Versión del documento | 1.3 |
+| Fecha | 23-12-2026 |
+| Versión del sistema | Etiqueta `prod-2026-12-23` en `main`, paquete `sige-cepa-prod-2026-12-23.tar.gz` (la versión del CAB, la carga inicial de pacientes desde SALUTEM y los límites de uso de la API de SALUTEM), migración de BD 1650 |
 | Clasificación | Uso interno |
 | Elaborado por | Kreante |
 
 > Los datos marcados **[PENDIENTE: …]** son del ambiente productivo y todavía no los ha entregado DTI.
 >
-> **DTI decidió el 14-12-2026 pasar a PROD clonando la VM de QA.** Ese procedimiento está en el documento *Paso a producción*, punto 1.0. Este manual describe la instalación completa: sirve de referencia para los archivos de configuración y para reinstalar desde cero si fuera necesario.
+> **DTI decidió el 14-12-2026 pasar a PROD clonando la VM de QA.** Ese procedimiento está en el documento *Paso a producción*, punto 1.0; para actualizar un PROD ya instalado, punto 1.7. Este manual describe la instalación completa: sirve de referencia para los archivos de configuración y para reinstalar desde cero si fuera necesario.
 
 ---
 
