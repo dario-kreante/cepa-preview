@@ -87,6 +87,32 @@ Requiere aprobación explícita de Darío, la clave de producción y el aviso a 
 - El lock de cada modo (`flock`, para que no se apilen dos ejecuciones del mismo) vive en
   `~/sige-cepa/logs/.salutem-sync-<modo>.lock`.
 
+## Límites de uso de SALUTEM
+FabricApp bloquea la integración completa si se superan (pasó en PROD el 22-12-2026: desde ese
+momento toda llamada responde `SIN_INTEGRACION_CONFIGURADA` hasta que ellos la reactivan). Los
+límites de su anexo, para lo que usa el SIGE:
+
+| Consulta | 08:01–18:00 | 18:01–08:00 |
+|---|---|---|
+| Listado de citas, datos de una persona, atenciones o archivos de una persona | 5/min | 5/s |
+| Detalle de una atención, contenido de un archivo | 1/min | 300/min |
+| Personas creadas por fecha | 1 cada 10 min | 1 cada 10 min |
+
+- Los aplica el cliente HTTP (`app/integrations/salutem/limites.py`), así que ninguna llamada se
+  los salta. La API y el cron comparten los turnos en `~/sige-cepa/logs/salutem-limites.json`
+  (`SALUTEM_LIMITES_ARCHIVO` para moverlo; no a `/tmp`, que en PROD es privado de la API).
+- Se aplican solos, salvo contra `qa.salutem.cl`. `SALUTEM_LIMITES=true|false` lo fuerza.
+- **De día** (07:55 a 18:05, con margen) la `caliente` corre cada 10 minutos y tarda casi 10: personas
+  creadas hoy, citas creadas hoy y citas de hoy en cada ciclo; los otros días de -7..+14 se
+  reparten por turnos y se completan en unas 2 horas. Las atenciones entran de a una por minuto.
+- **De noche** corren la ventana completa, la `tibia` y la `fria`. `tibia`, `fria` y `backfill` no
+  parten de día; si los alcanza la mañana se cortan y quedan con `estado = error`.
+- `pacientes` pide un día de personas cada 10 minutos: 60 días son unas 10 horas.
+- En pantalla, abrir dos documentos de SALUTEM en el mismo minuto de día muestra cuántos segundos
+  esperar.
+
+Con los límites activos, esto reemplaza los tiempos de la sección siguiente.
+
 ## Operación diaria
 - Estado: `~/sige-cepa/run-salutem-sync.sh estado` o `GET /api/v1/salutem/sync/estado` (Coordinación).
 - `atrasado: true` → revisar `~/sige-cepa/logs/salutem-sync-caliente.log` y la última ejecución con `estado = error`.

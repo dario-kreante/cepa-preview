@@ -2,6 +2,7 @@ import unicodedata
 from datetime import date
 from functools import lru_cache
 from typing import Literal
+from urllib.parse import urlsplit
 
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -112,7 +113,13 @@ class Settings(BaseSettings):
     # --- Sync SALUTEM (fase 1, solo lectura) ---
     # Apagado por defecto: el cron puede quedar instalado sin que nada salga a la red.
     salutem_sync_habilitado: bool = False
-    # No se conoce el límite de la API: se parte conservador y se ajusta con FabricApp.
+    # Límites de uso de SALUTEM (anexo de FabricApp, 22-12-2026; ver integrations/salutem/
+    # limites.py). Sin definir = se aplican siempre, salvo contra SALUTEM QA.
+    salutem_limites: bool | None = None
+    # Turnos compartidos entre la API y el cron. Vacío = logs/salutem-limites.json, junto a
+    # backend/. No usar /tmp: en PROD systemd le da a la API un /tmp privado.
+    salutem_limites_archivo: str = ""
+    # Tope general, además de los límites por tipo de consulta.
     salutem_sync_llamadas_por_seg: float = 2.0
     # La carga inicial se detiene tras esta cantidad de días seguidos sin citas.
     salutem_backfill_dias_vacios: int = 365
@@ -175,6 +182,12 @@ class Settings(BaseSettings):
     def salutem_especialidades_alerta_set(self) -> frozenset[str]:
         """Claves normalizadas (ver `clave_especialidad`)."""
         return _claves_especialidad(self.salutem_especialidades_alerta)
+
+    @property
+    def salutem_limites_activos(self) -> bool:
+        if self.salutem_limites is not None:
+            return self.salutem_limites
+        return urlsplit(self.salutem_base_url).hostname != "qa.salutem.cl"
 
     @property
     def salutem_borradores_desde_fecha(self) -> date | None:

@@ -20,7 +20,7 @@ from app.audit.service import record_audit
 from app.auth.deps import get_current_user, require_role
 from app.db.session import get_db
 from app.integrations.salutem.client import get_salutem_client
-from app.integrations.salutem.errors import SalutemError
+from app.integrations.salutem.errors import SalutemError, SalutemLimiteError
 from app.schemas.control_medico import (
     ArchivoControlRead,
     ControlMedicoCreate,
@@ -205,6 +205,8 @@ def contenido_archivo(
         raise HTTPException(status_code=404, detail="El archivo no pertenece a este control")
     try:
         contenido = get_salutem_client().obtener_archivo(persona_de_control(db, control), archivo_id)
+    except SalutemLimiteError:
+        raise  # 503 con el tiempo de espera (main.py)
     except SalutemError as e:
         raise HTTPException(status_code=502, detail="SALUTEM no respondió") from e
     if contenido is None:

@@ -20,7 +20,7 @@ from app.audit.service import record_audit
 from app.auth.deps import get_current_user, require_role
 from app.db.session import get_db
 from app.integrations.salutem.client import get_salutem_client
-from app.integrations.salutem.errors import SalutemError
+from app.integrations.salutem.errors import SalutemError, SalutemLimiteError
 from app.models.paciente import Paciente
 from app.services.archivos_control import documentos_de_paciente
 
@@ -91,6 +91,8 @@ def contenido_documento(
         raise HTTPException(status_code=404, detail="El archivo no pertenece a este paciente")
     try:
         contenido = get_salutem_client().obtener_archivo(documento.persona_id, archivo_id)
+    except SalutemLimiteError:
+        raise  # 503 con el tiempo de espera (main.py)
     except SalutemError as e:
         raise HTTPException(status_code=502, detail="SALUTEM no respondió") from e
     if contenido is None:
@@ -179,6 +181,8 @@ def contenido_biblioteca(
     _paciente_o_404(db, paciente_id)
     try:
         contenido = contenido_de_archivo(db, paciente_id, archivo_id, get_salutem_client())
+    except SalutemLimiteError:
+        raise  # 503 con el tiempo de espera (main.py)
     except SalutemError as e:
         raise HTTPException(status_code=502, detail="SALUTEM no respondió") from e
     if contenido is None:

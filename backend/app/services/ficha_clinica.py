@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.integrations.salutem.client import get_salutem_client
 from app.integrations.salutem.errors import (
     SalutemError,
+    SalutemLimiteError,
     SalutemRequestError,
     SalutemUnavailableError,
 )
@@ -139,6 +140,8 @@ def pull_desde_salutem(db: Session, folio: str) -> list[FichaClinica]:
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="SALUTEM no está respondiendo. Intenta de nuevo en unos minutos.",
         ) from e
+    except SalutemLimiteError:
+        raise  # 503 con el tiempo de espera (main.py)
     except SalutemError as e:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
@@ -178,7 +181,12 @@ def _pull_desde_salutem(db: Session, folio: str) -> list[FichaClinica]:
         ingreso = _ingreso_de_la_atencion(cita.fecha, ingresos)
         if ingreso is None:
             continue
-        atencion = cliente.obtener_atencion(persona.salutem_id, cita.cita_id)
+        try:
+            atencion = cliente.obtener_atencion(persona.salutem_id, cita.cita_id)
+        except SalutemLimiteError:
+            if not nuevas:
+                raise
+            break  # Se entrega lo traído; al repetir se sigue con las que faltan.
         if atencion is None:
             continue
         nuevas.append(

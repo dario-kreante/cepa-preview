@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.auth.deps import CurrentUser, require_role
 from app.db.session import get_db
 from app.integrations.salutem.client import SalutemStubClient, get_salutem_client
-from app.integrations.salutem.errors import SalutemError, SalutemUnavailableError
+from app.integrations.salutem.errors import SalutemError, SalutemLimiteError, SalutemUnavailableError
 from app.models.convenio import Convenio
 from app.schemas.convenio import (
     ActualizacionConvenios,
@@ -69,6 +69,9 @@ def actualizar_salutem(
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY, detail="SALUTEM no respondió; intenta más tarde."
         )
+    except SalutemLimiteError:
+        db.rollback()
+        raise  # 503 con el tiempo de espera (main.py)
     except SalutemError as exc:
         db.rollback()
         raise HTTPException(

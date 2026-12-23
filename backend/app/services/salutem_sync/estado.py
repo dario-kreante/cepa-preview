@@ -12,7 +12,8 @@ from app.models.salutem_sync import SalutemSyncEjecucion
 from app.schemas.salutem_sync import EjecucionRead, EstadoSyncRead
 from app.services.salutem_sync.tipos import MODOS, a_utc
 
-MAX_ATRASO = timedelta(minutes=20)
+# De día, con los límites de SALUTEM, la caliente parte cada 10 minutos y tarda casi 10.
+MAX_ATRASO = timedelta(minutes=30)
 EXITOSAS = ("ok", "con_errores")
 
 

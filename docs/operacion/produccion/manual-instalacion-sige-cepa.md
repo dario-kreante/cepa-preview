@@ -268,7 +268,8 @@ grep -n 'COMPLETAR' .env     # no debe quedar ninguno
 | `SALUTEM_API_KEY` | La API key de PROD que Kreante envió a DTI el 14-12-2026 |
 | `SALUTEM_TIMEOUT_S` | `30` |
 | `SALUTEM_SYNC_HABILITADO` | `true`. Con `false`, los cron quedan instalados pero no salen a la red. |
-| `SALUTEM_SYNC_LLAMADAS_POR_SEG` | `2` |
+| `SALUTEM_SYNC_LLAMADAS_POR_SEG` | `2`. Es un tope general; aparte rigen los límites de uso de SALUTEM. |
+| `SALUTEM_LIMITES` | No definir. En PROD los límites de uso de SALUTEM se aplican solos; con `false` se apagan y SALUTEM vuelve a bloquear la integración. |
 | `SALUTEM_SYNC_LOG` | `/home/segicepa/sige-cepa/logs/salutem-sync.log` |
 | `SALUTEM_SYNC_PERSONAS_PERMITIDAS` | Vacío en PROD (todas las personas). En QA se limita a pacientes de prueba. |
 | `CITAS_SALUTEM_DESDE` | Fecha (AAAA-MM-DD) desde la que se traen las citas, p. ej. `2026-01-01` **[PENDIENTE: confirmar con el CEPA]** |
@@ -352,35 +353,36 @@ sudo systemctl enable --now sige-cepa-api
 En DEV y QA, la API se arranca con `~/sige-cepa/run-api.sh` desde `@reboot` en el crontab y la vigila un watchdog cada 5 minutos. En PROD se recomienda systemd, que reinicia el servicio solo; con eso el watchdog deja de hacer falta.
 
 ### 8.4 Procesos programados (crontab del usuario segicepa)
-El crontab listo está en `ops/produccion/config/cron/crontab-segicepa.txt` (hay que completar el horario de la sincronización fría):
+El crontab listo está en `ops/produccion/config/cron/crontab-segicepa.txt`:
 ```bash
 cp ~/sige-cepa/ops/vm/run-*.sh ~/sige-cepa/ && chmod +x ~/sige-cepa/run-*.sh
-nano ~/sige-cepa/ops/produccion/config/cron/crontab-segicepa.txt
 crontab ~/sige-cepa/ops/produccion/config/cron/crontab-segicepa.txt && crontab -l
 ```
 Contenido:
 ```
 # Sincronización SALUTEM (solo lectura)
-*/5 * * * * $HOME/sige-cepa/run-salutem-sync.sh caliente
-7 * * * *   $HOME/sige-cepa/run-salutem-sync.sh tibia
-MM HH * * * $HOME/sige-cepa/run-salutem-sync.sh fria   # horario a definir
+*/10 * * * * $HOME/sige-cepa/run-salutem-sync.sh caliente
+7 0-6,19-23 * * * $HOME/sige-cepa/run-salutem-sync.sh tibia
+30 3 * * * $HOME/sige-cepa/run-salutem-sync.sh fria
 # Alertas diarias, lunes a viernes 07:00
 0 7 * * 1-5 $HOME/sige-cepa/run-alertas.sh
 ```
-Cada script exporta el entorno Oracle, usa `flock` para no superponer ejecuciones y escribe su log en `~/sige-cepa/logs/`. La sincronización fría corre a las 13:32 en QA porque SALUTEM QA no responde de noche; en PROD, el horario se ajusta según la disponibilidad de SALUTEM productivo **[PENDIENTE]**.
+Cada script exporta el entorno Oracle, usa `flock` para no superponer ejecuciones y escribe su log en `~/sige-cepa/logs/`. Los horarios respetan los límites de uso de SALUTEM: de 08:01 a 18:00 solo corre la caliente, con menos consultas; la tibia y la fría van de noche. No cambiarlos sin revisar `docs/operacion/salutem-sync.md`.
 
 Los logs de `~/sige-cepa/logs/` se rotan con `ops/produccion/config/logrotate/sige-cepa`, que se copia a `/etc/logrotate.d/sige-cepa` (dueño root, 644).
 
 ### 8.5 Carga inicial desde SALUTEM
 Solo se ejecuta una vez, después de configurar SALUTEM en el `.env` y antes de instalar el crontab. En PROD, el `.env` lleva `SALUTEM_EXCLUIR_SIN_IDENTIFICACION=true` (los pacientes de prueba del CEPA no entran) y `SALUTEM_BORRADORES_DESDE` vacía hasta terminar la carga:
 ```bash
-~/sige-cepa/run-salutem-sync.sh backfill
+~/sige-cepa/run-salutem-sync.sh backfill      # solo entre 18:05 y 07:55
 ~/sige-cepa/run-salutem-sync.sh pacientes --desde <FECHA> --simular   # solo cuenta
 ~/sige-cepa/run-salutem-sync.sh pacientes --desde <FECHA>             # crea los pacientes
 # .env: SALUTEM_BORRADORES_DESDE=<fecha de hoy>; luego: sudo systemctl restart sige-cepa-api
 ~/sige-cepa/run-salutem-sync.sh vincular --todo
 ~/sige-cepa/run-salutem-sync.sh estado
 ```
+**Horario y duración.** `backfill` solo corre entre las 18:05 y las 07:55; si llega la mañana se corta y, al relanzarlo esa noche, sigue con los días que faltan. `pacientes` corre a cualquier hora, pero SALUTEM permite una consulta de personas creadas cada 10 minutos y cada consulta cubre un día: 60 días toman unas 10 horas. Conviene lanzarlo con `nohup … &` y usar como `<FECHA>` dos meses atrás: las personas anteriores que tengan alguna cita ya las trajo el `backfill` y también entran.
+
 `pacientes` copia todas las personas de SALUTEM creadas desde `<FECHA>` (un día por llamada; si se corta, se relanza y sigue donde quedó) y crea un paciente por persona: pendiente de folio si tuvo actividad en los últimos 2 meses, histórico si no (`--meses N` cambia el plazo). Las reglas están en el documento de paso a producción, punto 2.2.
 
 ---

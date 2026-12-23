@@ -80,8 +80,15 @@ def barrer_dia(
     fecha: date,
     tipo: TipoFechaCita,
     ahora: datetime,
+    *,
+    traer_atenciones: bool = True,
+    tras_estado: Callable[[], None] = lambda: None,
 ) -> ResultadoDia:
     """Trae las citas de un día (9 estados), sus personas nuevas y sus atenciones.
+
+    Con `traer_atenciones=False` solo copia las citas: de día SALUTEM entrega una atención
+    por minuto, así que se piden aparte (`diurno.py`). `tras_estado` se llama tras cada
+    estado, dentro de la misma transacción.
 
     Confirma todo el día en una sola transacción: si el proceso muere a la
     mitad, el día se repite entero y el resultado es el mismo.
@@ -127,7 +134,7 @@ def barrer_dia(
                     # Recién copiada: se supo ahora que es de prueba.
                     copia.quitar_cita(db, cita.cita_id)
                     continue
-                if cita.estado_id in ESTADOS_CON_ATENCION and (
+                if traer_atenciones and cita.estado_id in ESTADOS_CON_ATENCION and (
                     guardado is not Resultado.IGUAL or not _atencion_existe(db, cita.cita_id)
                 ):
                     traer_atencion(
@@ -140,6 +147,7 @@ def barrer_dia(
                 # desaparecidas y el backfill no lo registra, así que se reintenta.
                 resultado.completo = False
                 resultado.errores.append(f"cita {cita.cita_id}: {describir_error(e)}")
+        tras_estado()
 
     resultado.citas = len(vistas)
     # Solo por fecha de cita y con los 9 estados respondidos se puede afirmar que

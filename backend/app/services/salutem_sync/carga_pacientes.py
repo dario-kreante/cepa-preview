@@ -17,6 +17,7 @@ personas sí se guarda (es la copia local de SALUTEM, no datos del SIGE).
 """
 
 import calendar
+import logging
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
@@ -27,6 +28,7 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.domain.enums import EstadoRegistroPaciente
 from app.integrations.salutem.errors import SalutemError, SalutemUnavailableError
+from app.integrations.salutem.limites import INTERVALOS, Consulta
 from app.integrations.salutem.protocol import SalutemClientProtocol
 from app.models.salutem_copia import SalutemAtencion, SalutemCita, SalutemPersona
 from app.models.salutem_sync import SalutemSyncDia
@@ -79,6 +81,20 @@ def copiar_personas(
     al_terminar_dia: Callable[[], None] = lambda: None,
 ) -> None:
     """Copia las personas creadas cada día desde `desde` hasta hoy, reanudando lo ya hecho."""
+    if ritmo.con_limites:
+        hechos = db.scalar(
+            select(func.count()).select_from(SalutemSyncDia).where(
+                SalutemSyncDia.tipo == TIPO_PERSONAS,
+                SalutemSyncDia.fecha >= desde,
+                SalutemSyncDia.fecha < hoy,
+            )
+        ) or 0
+        faltan = (hoy - desde).days + 1 - hechos
+        logging.getLogger("salutem_sync").warning(
+            "Personas creadas: %d días por consultar. SALUTEM permite una consulta cada 10 minutos: "
+            "tardará unas %.1f horas",
+            faltan, faltan * INTERVALOS[Consulta.PERSONAS_CREADAS][1] / 3600,
+        )
     fallidos_seguidos = 0
     dia = desde
     while dia <= hoy:

@@ -21,7 +21,7 @@ from app.models.control_medico import ControlMedico
 from app.models.salutem_copia import SalutemArchivo, SalutemAtencion
 from app.services.salutem_sync.barrido import describir_error
 from app.services.salutem_sync.incremental import hoy_en_santiago
-from app.services.salutem_sync.ritmo import Ritmo
+from app.services.salutem_sync.ritmo import HorarioDiurnoError, Ritmo
 
 DIAS_RECIENTES = 7
 log = logging.getLogger("salutem_sync")
@@ -33,7 +33,7 @@ class ResultadoArchivos:
     errores: list[str] = field(default_factory=list)
 
 
-def _personas_con_control_reciente(db: Session, ahora: datetime) -> list[int]:
+def personas_con_control_reciente(db: Session, ahora: datetime) -> list[int]:
     desde = hoy_en_santiago(ahora) - timedelta(days=DIAS_RECIENTES)
     return list(
         db.scalars(
@@ -81,22 +81,38 @@ def refrescar_archivos(
     `al_avanzar` se llama tras cada persona (el orquestador renueva el lease).
     """
     r = ResultadoArchivos()
-    for persona_id in _personas_con_control_reciente(db, ahora):
-        try:
-            archivos = ritmo.llamar(cliente.listar_archivos, persona_id)
-            with db.begin_nested():
-                guardar_archivos(db, persona_id, archivos, ahora)
-            r.personas += 1
-        except SalutemAuthError:
-            raise
-        except SalutemUnavailableError:
-            r.errores.append("SALUTEM no responde; biblioteca pospuesta al próximo ciclo")
+    for persona_id in personas_con_control_reciente(db, ahora):
+        if not refrescar_archivos_de(db, cliente, ritmo, persona_id, ahora, r):
             break
-        except SalutemError as e:
-            r.errores.append(f"archivos de la persona {persona_id}: {describir_error(e)}")
-        except Exception as e:  # noqa: BLE001 — una persona mala no debe frenar a las demás
-            log.warning("Biblioteca de la persona %s falló: %s: %s", persona_id, type(e).__name__, e)
-            r.errores.append(f"archivos de la persona {persona_id}: {type(e).__name__}: {e}")
         if al_avanzar is not None:
             al_avanzar()
     return r
+
+
+def refrescar_archivos_de(
+    db: Session,
+    cliente: SalutemClientProtocol,
+    ritmo: Ritmo,
+    persona_id: int,
+    ahora: datetime,
+    r: ResultadoArchivos,
+) -> bool:
+    """Lista la biblioteca de una persona. False si SALUTEM no responde: no vale la pena seguir."""
+    try:
+        archivos = ritmo.llamar(cliente.listar_archivos, persona_id)
+        with db.begin_nested():
+            guardar_archivos(db, persona_id, archivos, ahora)
+        r.personas += 1
+    except SalutemAuthError:
+        raise
+    except SalutemUnavailableError:
+        r.errores.append("SALUTEM no responde; biblioteca pospuesta al próximo ciclo")
+        return False
+    except SalutemError as e:
+        r.errores.append(f"archivos de la persona {persona_id}: {describir_error(e)}")
+    except HorarioDiurnoError:
+        raise
+    except Exception as e:  # noqa: BLE001 — una persona mala no debe frenar a las demás
+        log.warning("Biblioteca de la persona %s falló: %s: %s", persona_id, type(e).__name__, e)
+        r.errores.append(f"archivos de la persona {persona_id}: {type(e).__name__}: {e}")
+    return True

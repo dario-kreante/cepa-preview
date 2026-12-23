@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
+  LimiteSalutemError,
   PestanaBloqueadaError,
   abrirArchivoDeAtencion,
   abrirArchivoDeControl,
@@ -27,6 +28,10 @@ async function verDocumento(abrir: () => Promise<void>) {
   } catch (e) {
     if (e instanceof PestanaBloqueadaError) {
       toast.error("El navegador bloqueó la pestaña nueva. Permite ventanas emergentes para este sitio.");
+      return;
+    }
+    if (e instanceof LimiteSalutemError) {
+      toast.error(e.message);
       return;
     }
     toast.error("No se pudo abrir el documento. SALUTEM no lo entregó; ábrelo directamente en SALUTEM.");

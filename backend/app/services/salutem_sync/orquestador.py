@@ -4,7 +4,8 @@ Códigos de salida (los usa el cron):
     0 = terminó (ok, con errores de días puntuales, apagado u omitido por lease)
     1 = error (la ejecución quedó registrada con estado `error`)
     2 = SALUTEM sin credenciales configuradas
-    3 = un modo manual (`vincular`, `backfill`, `pacientes`) omitido por lease: no hizo nada
+    3 = un modo manual (`vincular`, `backfill`, `pacientes`) omitido por lease o por horario:
+        no hizo nada
 """
 
 import logging
@@ -33,6 +34,7 @@ from app.services.salutem_sync.bitacora import (
 from app.services.salutem_sync.borradores import completar_contacto, crear_borradores
 from app.services.salutem_sync.carga_pacientes import MESES_HISTORICO, ejecutar_carga
 from app.services.salutem_sync.citas_cepa import sincronizar_citas
+from app.services.salutem_sync.diurno import ventana_caliente_diurna
 from app.services.salutem_sync.incremental import (
     hoy_en_santiago,
     ventana_caliente,
@@ -52,6 +54,8 @@ _VINCULAN_TODO = ("backfill", "fria")
 # hicieron nada porque otro proceso tenía el lease. Para el cron, omitir es normal (0).
 MANUALES = ("vincular", "backfill", "pacientes")
 OMITIDO = 3
+# Con los límites diurnos de SALUTEM estos modos tomarían horas o días.
+SOLO_NOCHE = ("backfill", "tibia", "fria")
 
 
 class LeasePerdidoError(RuntimeError):
@@ -91,6 +95,15 @@ def correr(
         log.error("SALUTEM sin credenciales (SALUTEM_EMPRESA / SALUTEM_API_KEY): no se sincroniza")
         return 2
 
+    if modo in SOLO_NOCHE and ritmo.es_diurno():
+        log.warning(
+            "Modo %s omitido: por los límites de uso de SALUTEM solo corre entre las 18:05 y las 07:55", modo
+        )
+        registrar_omitida(db, modo, ahora())
+        return OMITIDO if modo in MANUALES else 0
+    ritmo.solo_noche = modo in SOLO_NOCHE
+    diurna = modo == "caliente" and ritmo.es_diurno()
+
     dueno = dueno or f"{socket.gethostname()}:{os.getpid()}:{modo}"
     inicio = ahora()
     if not tomar_lease(db, dueno, inicio):
@@ -109,7 +122,9 @@ def correr(
         # ciclo lo reintenta desde el mismo punto.
         citas_desde = ultimo_inicio_ok(db)
         ejecucion = abrir_ejecucion(db, modo, inicio)
-        contadores, errores = _ejecutar_modo(modo, db, cliente, ritmo, inicio, opciones, renovar)
+        contadores, errores = _ejecutar_modo(
+            modo, db, cliente, ritmo, inicio, opciones, renovar, diurna=diurna
+        )
         vinculacion = vincular(
             db,
             ahora(),
@@ -194,7 +209,7 @@ def correr(
             log.exception("Modo %s: falló la sincronización de citas", modo)
             db.rollback()
             errores = errores + [f"citas: {type(e).__name__}: {e}"]
-        if modo == "caliente":
+        if modo == "caliente" and not diurna:  # De día la biblioteca se lee dentro de la ventana.
             archivos = refrescar_archivos(db, cliente, ritmo, ahora(), al_avanzar=renovar)
             errores = errores + archivos.errores
             log.info("Biblioteca SALUTEM: %d personas revisadas", archivos.personas)
@@ -240,6 +255,8 @@ def _ejecutar_modo(
     inicio: datetime,
     opciones: Opciones,
     renovar: Callable[[], None],
+    *,
+    diurna: bool = False,
 ) -> tuple[Contadores, list[str]]:
     if modo == "vincular":
         return Contadores(), []
@@ -276,6 +293,9 @@ def _ejecutar_modo(
             c.dias_copiados, c.pendientes, c.historicos, c.sin_identificacion, c.ya_en_sige,
         )
         return c.contadores, c.errores
+    if diurna:
+        r = ventana_caliente_diurna(db, cliente, ritmo, inicio, al_terminar_dia=renovar)
+        return r.contadores, r.errores
     ventana = {"caliente": ventana_caliente, "tibia": ventana_tibia, "fria": ventana_fria}[modo]
     r = ventana(db, cliente, ritmo, inicio, al_terminar_dia=renovar)
     return r.contadores, r.errores

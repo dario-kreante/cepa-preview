@@ -176,6 +176,17 @@ export class PestanaBloqueadaError extends Error {
   }
 }
 
+/** SALUTEM solo entrega un archivo por minuto en horario de atención. */
+export class LimiteSalutemError extends Error {
+  constructor(segundos: string | null) {
+    super(
+      "SALUTEM entrega un documento por minuto en horario de atención. " +
+        `Intenta de nuevo en ${segundos ?? "60"} segundos.`,
+    );
+    this.name = "LimiteSalutemError";
+  }
+}
+
 // Solo estos tipos se muestran en una pestaña; el resto (p. ej. HTML o SVG) se descarga,
 // porque un documento activo abierto como blob correría con el origen de la aplicación.
 const TIPOS_ABRIBLES = new Set(["application/pdf", "image/jpeg", "image/png", "image/gif", "image/heic"]);
@@ -211,7 +222,7 @@ export function abrirArchivoDeAtencion(citaId: number, archivoId: number, nombre
 }
 
 async function abrirArchivo(
-  pedir: () => Promise<{ data?: unknown; error?: unknown }>,
+  pedir: () => Promise<{ data?: unknown; error?: unknown; response?: Response }>,
   nombre: string,
 ): Promise<void> {
   const pestana = window.open("", "_blank");
@@ -224,7 +235,8 @@ async function abrirArchivo(
     // La pestaña es solo un contenedor: el texto de espera es cosmético.
   }
   try {
-    const { data, error } = await pedir();
+    const { data, error, response } = await pedir();
+    if (response?.status === 503) throw new LimiteSalutemError(response.headers.get("Retry-After"));
     if (error || !data) throw new Error("No se pudo abrir el documento");
     const blob = data as Blob;
     const tipo = blob.type.split(";")[0].trim().toLowerCase();
